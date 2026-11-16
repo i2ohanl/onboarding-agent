@@ -1,0 +1,115 @@
+"""Company-wide configuration (config/company.yaml)."""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import Field, field_validator, model_validator
+
+from onboarding_agent.models.common import StrictModel
+from onboarding_agent.models.attributes import CustomFieldDef
+from onboarding_agent.models.persona import Persona, PersonaLimits, check_avatar_catalog
+from onboarding_agent.models.progression import ProgressionConfig
+
+ENV_VAR_NAME = r"^[A-Z][A-Z0-9_]*$"
+
+
+def _check_env_names(v: dict[str, str]) -> dict[str, str]:
+    bad = [k for k, name in v.items() if not re.fullmatch(ENV_VAR_NAME, name)]
+    if bad:
+        raise ValueError(
+            f"credentials_env values must be environment variable NAMES (UPPER_SNAKE), "
+            f"not secrets; check keys {bad}"
+        )
+    return v
+
+
+class EscalationContact(StrictModel):
+    name: str
+    email: str
+    note: str = Field(default="", description="Speakable hint, e.g. 'People Team, replies within a day'")
+
+
+class LLMConfig(StrictModel):
+    provider: str = "anthropic"
+    model: str = "claude-opus-5-5"
+    max_tokens: int = Field(default=16000, ge=256)
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    refusal_fallback: bool = Field(
+        default=True, description="Retry safety-classifier declines on a fallback model (Anthropic only)"
+    )
+    credentials_env: dict[str, str] = {"api_key": "ANTHROPIC_API_KEY"}
+
+    @field_validator("credentials_env")
+    @classmethod
+    def _env(cls, v: dict[str, str]) -> dict[str, str]:
+        return _check_env_names(v)
+
+
+class ConnectorConfig(StrictModel):
+    enabled: bool = False
+    adapter: str | None = Field(default=None, description="Registered adapter name, e.g. 'frappe'")
+    settings: dict[str, Any] = {}
+    credentials_env: dict[str, str] = {}
+
+    @field_validator("credentials_env")
+    @classmethod
+    def _env(cls, v: dict[str, str]) -> dict[str, str]:
+        return _check_env_names(v)
+
+    @model_validator(mode="after")
+    def _adapter_required(self) -> ConnectorConfig:
+        if self.enabled and not self.adapter:
+            raise ValueError("an enabled connector must name its adapter")
+        return self
+
+
+class Connectors(StrictModel):
+    hr: ConnectorConfig = ConnectorConfig()
+    ticketing: ConnectorConfig = ConnectorConfig()
+    email: ConnectorConfig = ConnectorConfig()
+    calendar: ConnectorConfig = ConnectorConfig()
+
+
+class CompanyConfig(StrictModel):
+    company_name: str
+    timezone: str = "UTC"
+    escalation: EscalationContact
+    llm: LLMConfig = LLMConfig()
+    connectors: Connectors = Connectors()
+    company_rules: list[str] = Field(default=[], description="Added to the system prompt after platform safety rules")
+    avatars: dict[str, str] = Field(
+        min_length=1, description="Avatar id -> local image path; the baseline and users pick from these"
+    )
+    persona: Persona
+    persona_limits: PersonaLimits = PersonaLimits()
+    custom_fields: list[CustomFieldDef] = []
+    progression: ProgressionConfig = ProgressionConfig()
+
+    @field_validator("timezone")
+    @classmethod
+    def _check_tz(cls, v: str) -> str:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"unknown timezone '{v}'") from exc
+        return v
+
+    @field_validator("avatars")
+    @classmethod
+    def _check_avatars(cls, v: dict[str, str]) -> dict[str, str]:
+        return check_avatar_catalog(v)
+
+    @model_validator(mode="after")
+    def _check_persona_within_limits(self) -> CompanyConfig:
+        allowed = self.persona_limits.allowed_tones
+        # Case-insensitive, matching validate_overrides in persona.py.
+        if allowed and self.persona.tone.casefold() not in {t.casefold() for t in allowed}:
+            raise ValueError(f"baseline persona tone '{self.persona.tone}' must be in allowed_tones {allowed}")
+        if self.persona.avatar not in self.avatars:
+            raise ValueError(
+                f"baseline persona avatar '{self.persona.avatar}' must be one of avatars: {sorted(self.avatars)}"
+            )
+        return self

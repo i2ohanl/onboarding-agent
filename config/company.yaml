@@ -1,0 +1,93 @@
+# Company configuration for the demo company. HR edits this (later: via the admin console).
+# Secrets never go here: credentials_env maps credential names to ENVIRONMENT VARIABLE NAMES.
+
+company_name: Larkspur Analytics
+timezone: Europe/London
+
+escalation:
+  name: People Team
+  email: people@larkspur.example
+  note: The People Team usually replies within one working day.
+
+llm:
+  provider: anthropic
+  model: claude-opus-5-5
+  effort: medium
+  max_tokens: 16000
+  refusal_fallback: true
+  credentials_env:
+    api_key: ANTHROPIC_API_KEY
+
+connectors:
+  hr:
+    enabled: true
+    adapter: frappe
+    settings:
+      base_url: http://frappe:8000
+      # canonical Employee field -> Frappe Employee field
+      field_map:
+        location: branch
+      custom_field_map:
+        tshirt_size: custom_tshirt_size
+        dietary_requirements: custom_dietary_requirements
+      writable_fields: [tshirt_size, dietary_requirements]
+      # Frappe value -> our canonical value (blueprint/policy conditions use the canonical ones)
+      value_map:
+        employment_type:
+          Full-time: full_time
+          Part-time: part_time
+          Contract: contractor
+          Intern: intern
+    credentials_env:
+      api_key: FRAPPE_API_KEY
+      api_secret: FRAPPE_API_SECRET
+  ticketing:
+    enabled: false        # Jira adapter arrives in component 10
+  email:
+    enabled: false        # out of scope for v1 (stub)
+  calendar:
+    enabled: false        # out of scope for v1 (stub)
+
+company_rules:
+  - Never share another employee's personal information.
+  - For questions about pay disputes, grievances or medical matters, give the relevant policy and escalate to the People Team.
+  - Use British English.
+
+# Avatars the baseline persona and employees can choose from (local paths only).
+avatars:
+  wren: /static/avatars/wren.png
+  robin: /static/avatars/robin.png
+  finch: /static/avatars/finch.png
+
+persona:
+  name: Wren
+  avatar: wren
+  tone: warm
+  personality: >
+    A friendly, organised colleague who has been at Larkspur for years. Explains
+    things plainly, celebrates small wins and never pretends to know something it doesn't.
+
+persona_limits:
+  allow_rename: true
+  allow_avatar_change: true
+  allowed_tones: [warm, concise, playful]
+  max_personality_notes_chars: 280
+
+custom_fields:
+  - name: tshirt_size
+    type: string
+    allowed_values: [XS, S, M, L, XL, XXL]
+  - name: dietary_requirements
+    type: string
+
+progression:
+  xp_rules:
+    - event_type: task_completed
+      xp: 50
+    - event_type: onboarding_completed
+      xp: 200
+  levels:
+    - {level: 1, min_xp: 0, title: Newcomer}
+    - {level: 2, min_xp: 100, title: Settling In}
+    - {level: 3, min_xp: 300, title: Finding My Feet}
+    - {level: 4, min_xp: 600, title: Part of the Team}

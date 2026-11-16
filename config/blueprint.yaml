@@ -1,0 +1,99 @@
+# Onboarding blueprint for the demo company. Each task:
+#   mode: agent_does (agent acts via a connector, after the user confirms)
+#         agent_guides (user does it, agent walks them through)
+#         human_handles (a person does it; agent hands off and tracks)
+#   deadline: relative to start date — start, start+3d, start-2d, start+1w
+#   conditions: attribute -> allowed values; keys are role, location, employment_type
+#               or any custom field from company.yaml (string fields only)
+
+name: Larkspur standard onboarding
+tasks:
+  - id: welcome-chat
+    title: Meet your onboarding agent
+    description: A short intro chat about how onboarding works and what's coming up.
+    deadline: start
+    mode: agent_guides
+    xp: 20
+
+  - id: laptop-setup
+    title: Laptop ready for day one
+    description: IT prepares and ships your laptop.
+    deadline: start-2d
+    mode: human_handles
+    owner: IT Service Desk
+    connector_action:
+      connector: ticketing
+      action: create_ticket
+      params: {category: hardware, summary: "New starter laptop"}
+
+  - id: personal-details
+    title: Confirm your personal details
+    description: T-shirt size and dietary requirements for team events.
+    deadline: start+1d
+    mode: agent_does
+    depends_on: [welcome-chat]
+    connector_action:
+      connector: hr
+      action: update_employee
+      params: {fields: [tshirt_size, dietary_requirements]}
+
+  - id: bank-details
+    title: Add your bank details for payroll
+    description: Enter bank details yourself in the HR self-service portal (the agent never handles them).
+    deadline: start+3d
+    mode: agent_guides
+    depends_on: [welcome-chat]
+
+  - id: read-handbook
+    title: Read the key policies
+    description: Leave, conduct, IT acceptable use and working from home.
+    deadline: start+5d
+    mode: agent_guides
+    depends_on: [welcome-chat]
+
+  - id: it-security-training
+    title: Complete IT security training
+    deadline: start+7d
+    mode: agent_guides
+    depends_on: [laptop-setup]
+
+  - id: manager-1on1
+    title: First 1:1 with your manager
+    deadline: start+3d
+    mode: human_handles
+    owner: Your manager
+
+  - id: right-to-work-uk
+    title: Right-to-work check
+    description: HR verifies your right-to-work documents in person.
+    deadline: start
+    mode: human_handles
+    owner: People Team
+    conditions:
+      location: [London]
+
+  - id: i9-verification
+    title: Form I-9 verification
+    description: HR verifies your I-9 documents within your first three days.
+    deadline: start+3d
+    mode: human_handles
+    owner: People Team
+    conditions:
+      location: [Austin]
+
+  - id: contractor-agreement
+    title: Sign the contractor services agreement
+    deadline: start
+    mode: agent_guides
+    conditions:
+      employment_type: [contractor]
+
+  - id: probation-goals
+    title: Agree probation goals
+    description: Set three goals with your manager for your probation review.
+    deadline: start+2w
+    mode: agent_guides
+    depends_on: [manager-1on1]
+    conditions:
+      employment_type: [full_time, part_time]
+    xp: 100
