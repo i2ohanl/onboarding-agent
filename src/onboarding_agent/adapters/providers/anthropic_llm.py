@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
+import logging
+
 import anthropic
 
 from onboarding_agent.adapters.interfaces.llm import (
@@ -30,8 +32,17 @@ from onboarding_agent.adapters.interfaces.llm import (
 )
 from onboarding_agent.models.company.company import LLMConfig
 
+log = logging.getLogger(__name__)
+
 PROVIDER = "anthropic"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+BINDING_BETA = "thinking-binding-controls-2026-08-01"
+# Claude ties each thinking block to the exact conversation that produced it, system prompt
+# included. Our system prompt legitimately changes during a long conversation (HR edits company
+# rules or the persona; a deployment updates the platform rules), which would make every replayed
+# block a 400. "drop_block" tells the API to drop blocks that no longer match and carry on: the
+# model loses that earlier private reasoning (and the cache misses once), not the conversation.
+THINKING = {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
 
 _STOP_REASONS: dict[str | None, StopReason] = {
     "end_turn": "end_turn",
@@ -98,11 +109,12 @@ class AnthropicLLMProvider(LLMProvider):
         }
         if tools:
             params["tools"] = [t.model_dump() for t in tools]
-
+        params["thinking"] = THINKING
+        betas = [BINDING_BETA]
         if self.refusal_fallback:
-            manager = self._client.beta.messages.stream(**params, betas=[FALLBACK_BETA], fallbacks="default")
-        else:
-            manager = self._client.messages.stream(**params)
+            betas.append(FALLBACK_BETA)
+            params["fallbacks"] = "default"
+        manager = self._client.beta.messages.stream(**params, betas=betas)
 
         try:
             async with manager as stream:
@@ -117,6 +129,9 @@ class AnthropicLLMProvider(LLMProvider):
             retryable = exc.status_code in _RETRYABLE_STATUS or exc.status_code >= 500
             raise LLMError(f"Claude request failed ({exc.status_code}): {exc}", retryable=retryable) from exc
 
+        dropped = getattr(final, "input_transformations", None) or []
+        if dropped:  # expected after a system-prompt change; the turn still succeeded
+            log.info("Claude dropped earlier thinking blocks: %s", dropped)
         message = _to_chat_message([block.to_dict() for block in final.content])
         for call in message.tool_calls:
             yield ToolCallRequested(call=call)

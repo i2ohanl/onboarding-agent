@@ -7,7 +7,7 @@ import httpx2
 import pytest
 from anthropic.types.beta import BetaMessage
 
-from onboarding_agent.adapters.providers.anthropic_llm import FALLBACK_BETA, AnthropicLLMProvider
+from onboarding_agent.adapters.providers.anthropic_llm import BINDING_BETA, FALLBACK_BETA, AnthropicLLMProvider
 from onboarding_agent.adapters.interfaces.llm import (
     ChatMessage, LLMError, SystemSegment, TextDelta, TextPart, ToolCallPart, ToolCallRequested, ToolResultPart,
     ToolSpec, TurnComplete,
@@ -95,20 +95,22 @@ async def test_request_shape():
     assert call["model"] == "claude-opus-5-5"
     assert call["output_config"] == {"effort": "medium"}
     assert call["cache_control"] == {"type": "ephemeral"}  # caches the conversation, not just the system prompt
-    assert call["betas"] == [FALLBACK_BETA] and call["fallbacks"] == "default"
+    assert call["betas"] == [BINDING_BETA, FALLBACK_BETA] and call["fallbacks"] == "default"
     assert call["system"] == [
         {"type": "text", "text": "rules", "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": "state"},
     ]
     assert call["tools"][0]["name"] == "get_leave_balance"
-    assert "thinking" not in call  # adaptive thinking is the default on this model
+    # Adaptive thinking; thinking blocks that no longer match the conversation are dropped, not a 400.
+    assert call["thinking"] == {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
     assert client.messages.calls == []
 
 
 async def test_fallback_can_be_disabled():
     provider, client = make_provider(FakeStream([], beta_message([{"type": "text", "text": "ok"}])), fallback=False)
     await collect(provider)
-    assert len(client.messages.calls) == 1 and "fallbacks" not in client.messages.calls[0]
+    [call] = client.beta.messages.calls
+    assert call["betas"] == [BINDING_BETA] and "fallbacks" not in call
 
 
 async def test_tool_call_turn_and_replay():
