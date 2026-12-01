@@ -2,7 +2,7 @@
 
 A personal AI agent that a company runs on its own infrastructure. Every employee gets their own agent; in v1 it onboards new hires and answers HR questions with cited policies.
 
-> Status: components 1–3 (models, adapters, policy ingestion and search) are done; component 4 (onboarding engine) is implemented and awaiting review. Everything else below is the plan.
+> Status: components 1–3 (models, adapters, policy ingestion and search) are done; component 4 (onboarding engine) is implemented and awaiting review; component 5 (agent core) is in progress. Everything else below is the plan.
 
 ## Quick start
 
@@ -136,9 +136,13 @@ onboarding-agent/
 │   │   ├── company/company.py    #   CompanyConfig, LLM + connector config
 │   │   ├── onboarding/           #   blueprint.py: blueprint + graph & deadline validation;
 │   │   │                         #   plan.py: an employee's plan (tasks, status, handoff, problem)
+│   │   ├── agent/                #   events.py: typed events a turn produces; action_log.py: org-owned log of writes
 │   │   ├── policies/policy.py    #   PolicyDocument (re-upload replaces; no versions in v1)
 │   │   ├── persona/              #   persona.py: Persona, limits, overrides; memory.py: user memory (user-owned)
 │   │   └── progression/progression.py # XP rules and levels (config)
+│   ├── agent/                    # [5] agent core (in progress)
+│   │   ├── platform_rules.py     #   first prompt layer: accuracy, citations, privacy, speakable text
+│   │   └── prompt.py             #   system prompt layers (stable) + per-turn context note (changing)
 │   ├── onboarding/               # [4] onboarding engine
 │   │   ├── plan.py               #   pure logic: build a plan, blocked, complete/skip, handoffs, reschedule
 │   │   ├── due.py                #   due status (upcoming / due today / overdue) in the company timezone
@@ -175,7 +179,7 @@ onboarding-agent/
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
-Later phases add `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
+Later phases add `api/`, `mcp_servers/`, `web/` and `eval/`.
 
 ## Key design decisions (components 1–2)
 
@@ -232,13 +236,25 @@ Later phases add `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
 | **`get_plan` refreshes first:** moved start date, resolved tickets, handoffs not yet opened. If HR or ticketing is down, the refresh is skipped with a warning and the stored plan is returned | No scheduler needed, and no caller can forget to refresh. An outage never hides a plan, it only leaves it slightly behind. Creating a plan still fails loudly without HR. |
 | **Duplicate ticket after a crash: accepted for the POC** | The ticket and the plan can't share a transaction. The window is tiny and the worst case is IT closing a duplicate. Fixes logged in TODO.md. |
 
+## Key design decisions (component 5: agent core, in progress)
+
+| Decision | Why |
+|---|---|
+| **A turn yields a stream of typed events** (`text`, `citation`, `confirmation_request`, `action_result`, `turn_end`); the core never prints or sends | The client is the swappable part: the CLI prints events, the chat API turns them into SSE, a voice client would speak them, with no change to the core. A stream (rather than an output interface the core calls) lets a confirmation simply end the turn; the answer arrives as the next call, which fits HTTP. Every turn ends with exactly one `turn_end`. |
+| **Citations: the model writes `[P1]` markers, the core strips them and emits `citation` events** | Works with any LLM provider, places each citation right after the claim it supports, and keeps the text speakable. The core can also notice a policy answer that cites nothing. Anthropic's built-in citations would tie us to one provider. |
+| **A pending confirmation is saved with the conversation (MongoDB)** | Survives restarts and page reloads, and works with more than one app instance. Answering needs the confirmation's id (a repeated click can't run an action twice); a new message instead of an answer counts as "no"; the action is re-checked against current data before it runs. |
+| **Action log: org-owned, writes only, field names but no values, no conversation text** | HR can audit what the agent changed and that the employee agreed (declined proposals are logged too), without learning what the employee asks about. Values stay in the HR system under its own access control. |
+| **Escalation is an email, sent only after the employee confirms; if it can't be sent, the agent gives HR's `escalation.manual_contact` text** | Sending a question to HR shares it outside the conversation, so the employee approves the exact email. Email is a stub in v1, so for now the fallback always applies; HR edits it in config, and a default is built from the contact's name and email. |
+| **System prompt = platform rules → company rules → persona, nothing that changes mid-conversation; today's date and plan progress go in a per-turn context note** | Persona last, so it can't override rules (principle 6). Caching matches an identical start, so a changing line in the system prompt would miss the cache on every call. Only the platform and company layers are marked cacheable, so all employees share that cache entry. |
+| **Employee-written text (personality notes, a renamed agent's name) is quoted as a JSON string** | Escaped quotes and newlines mean it can't break out and pose as a rule. |
+
 ## Build plan
 
 1. ✅ Core models and validation
 2. ✅ Adapter layer (HR/Ticketing/LLM interfaces, Frappe HR, Anthropic, email/calendar/ticketing stubs)
 3. ✅ Policy ingestion and search (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
 4. ✅ Onboarding engine (plan instantiation, state, HR sync, due status, domain events; reminders deferred, see TODO.md)
-5. Agent core (tool loop, prompt assembly, confirmations, action log)
+5. Agent core (tool loop, prompt assembly, confirmations, action log), built in units: (1) ✅ events, action-log model, prompt assembly; (2) tools; (3) tool loop; (4) confirmations; (5) conversation storage; (6) CLI chat
    - Policy answers: the agent judges whether the retrieved passages actually answer the question (no score cut-off: relevant and irrelevant passages score in the same range). If they look weak, it searches again with rephrased wording ("holiday" → "paid leave / time off") before saying "I don't know" and escalating. Found in component 3: the same question ranked the right passage 1st or 4th depending on wording.
 6. Chat API (SSE typed events)
 7. Employee web app (PWA)

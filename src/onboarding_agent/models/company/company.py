@@ -27,9 +27,27 @@ def _check_env_names(v: dict[str, str]) -> dict[str, str]:
 
 
 class EscalationContact(StrictModel):
-    name: str
-    email: str
+    """Who the agent hands questions to when no policy answers them.
+
+    Escalation is sent by email after the employee confirms. When that can't
+    happen (email not connected, or down), the agent tells the employee how to
+    reach the contact themselves: ``manual_contact`` if HR wrote one, otherwise
+    a sentence built from the name and email, so there's always a way forward.
+    """
+
+    name: str = Field(min_length=1)
+    email: str = Field(min_length=3, pattern=r"^[^@\s]+@[^@\s]+$")
     note: str = Field(default="", description="Speakable hint, e.g. 'People Team, replies within a day'")
+    manual_contact: str = Field(
+        default="",
+        max_length=500,
+        description="Speakable instructions for reaching the contact without the agent, "
+        "e.g. 'Email people@... or visit the People Team desk on the 2nd floor'",
+    )
+
+    @property
+    def how_to_reach(self) -> str:
+        return self.manual_contact or f"You can email the {self.name} directly at {self.email}."
 
 
 class LLMConfig(StrictModel):

@@ -8,6 +8,12 @@ escalation:
   name: People Team
   email: people@larkspur.example
   note: The People Team usually replies within one working day.
+  # Told to the employee whenever the agent can't send the escalation email itself
+  # (email isn't connected in v1, so for now: always). Leave out to use
+  # "You can email the People Team directly at people@larkspur.example."
+  manual_contact: >-
+    You can email the People Team directly at people@larkspur.example, or drop by
+    their desk on the 2nd floor, Monday to Friday, 9 to 5.
 
 llm:
   provider: anthropic

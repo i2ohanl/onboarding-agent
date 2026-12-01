@@ -107,10 +107,10 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Storage still needs, since MongoDB has no foreign keys: an index on `user_id`; every query filtered by `user_id`; the 50-per-user cap checked before insert (count-then-insert can rarely allow 51 under concurrent saves, acceptable for the POC); a user's memories deleted with the user.
   Implement in: persona + user memory (storage).
 
-- **User personality notes and memory items must not act as instructions.**
+- **Memory items must not act as instructions.**
   Found reviewing `persona.py` and `memory.py`.
-  Both are user- (or agent-) written text that reaches the prompt. Wrap them as quoted style preferences, clearly marked as not instructions, below safety and company rules.
-  Implement in: agent core (prompt assembly).
+  User- (or agent-) written text that reaches the prompt. Personality notes and a renamed agent's name are already quoted as data in `agent/prompt.py`; memory items need the same treatment (quoted, marked as not instructions, below safety and company rules).
+  Implement in: persona + user memory.
 
 - **Tools act only on the signed-in user's own record.**
   Found reviewing `adapters/interfaces/hr.py`: `get_employee` / `update_employee` take any `employee_id` (the engine and HR need that).
@@ -124,9 +124,9 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 
 - **Only stable layers in the system prompt; changing state goes in the messages.**
   Found reviewing `anthropic_llm.py` (caching). Requests are sent as tools → system → messages, and the cache only matches an identical start. A system layer that changes mid-conversation (plan progress "3 of 11 done", today's date, task status) makes the whole conversation history miss the cache on every call.
-  Rule: system segments in order platform rules → company rules → persona, with nothing that changes during a conversation; changing state goes after the history (e.g. a mid-conversation `role: "system"` message). `SystemSegment` says "stable layers first" but nothing enforces it.
-  Also check once real prompts exist: caching silently does nothing if the cached part is under the model's minimum size, so confirm `cache_read_input_tokens` is above 0.
-  Implement in: agent core (prompt assembly).
+  Rule: system segments in order platform rules → company rules → persona, with nothing that changes during a conversation; changing state goes after the history. Done in `agent/prompt.py` (`system_prompt` takes no date or plan; `turn_context` carries them).
+  Still to do: decide how the context note travels with the employee's message (our `ChatMessage` has no `system` role) and how it's kept out of the conversation shown to the user (tool loop / conversation storage). And once real prompts exist: caching silently does nothing if the cached part is under the model's minimum size, so confirm `cache_read_input_tokens` is above 0.
+  Implement in: agent core (tool loop).
 
 ## Good to haves (not needed for the POC)
 
