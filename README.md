@@ -2,7 +2,7 @@
 
 A personal AI agent that a company runs on its own infrastructure. Every employee gets their own agent; in v1 it onboards new hires and answers HR questions with cited policies.
 
-> Status: components 1–2 (models, adapters) are done; component 3 (policy ingestion and search) is implemented and awaiting review. Everything else below is the plan.
+> Status: components 1–2 (models, adapters) are done; component 3 (policy ingestion and search) is done. Everything else below is the plan.
 
 ## Quick start
 
@@ -115,16 +115,16 @@ onboarding-agent/
 │   ├── company.yaml              #   connectors, LLM, escalation, rules, persona, progression
 │   └── blueprint.yaml            #   onboarding blueprint (11 tasks, all three modes)
 ├── src/onboarding_agent/
-│   ├── models/                   # [1] Pydantic domain + config models
-│   │   ├── common.py             #   DataOwner, StrictModel, Conditions (shared audience filter)
-│   │   ├── attributes.py         #   attribute vocabulary: standard + custom field defs, condition checks
-│   │   ├── employee.py           #   Employee + custom-field value coercion/validation
-│   │   ├── blueprint.py          #   Blueprint/tasks + graph & deadline validation
-│   │   ├── policy.py             #   PolicyDocument (re-upload replaces; no versions in v1)
-│   │   ├── persona.py            #   Persona, limits, user overrides → effective persona
-│   │   ├── memory.py             #   User memory (user-owned)
-│   │   ├── progression.py        #   XP rules and levels (config)
-│   │   └── company.py            #   CompanyConfig, LLM + connector config
+│   ├── models/                   # [1] Pydantic domain + config models, one sub-package per feature
+│   │   ├── core/                 #   shared by several features
+│   │   │   ├── common.py         #     DataOwner, StrictModel, Conditions (shared audience filter)
+│   │   │   ├── attributes.py     #     attribute vocabulary: standard + custom field defs, condition checks
+│   │   │   └── employee.py       #     Employee + custom-field value coercion/validation
+│   │   ├── company/company.py    #   CompanyConfig, LLM + connector config
+│   │   ├── onboarding/blueprint.py #  Blueprint/tasks + graph & deadline validation
+│   │   ├── policies/policy.py    #   PolicyDocument (re-upload replaces; no versions in v1)
+│   │   ├── persona/              #   persona.py: Persona, limits, overrides; memory.py: user memory (user-owned)
+│   │   └── progression/progression.py # XP rules and levels (config)
 │   ├── policies/                 # [3] policy ingestion and search
 │   │   ├── parsing.py            #   PDF/DOCX/Markdown → sections (heading path + text, or page)
 │   │   ├── chunking.py           #   sections → passages within a length cap, never across sections
@@ -152,7 +152,7 @@ onboarding-agent/
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
-Later phases add `engine/`, `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
+Later phases add `onboarding/` (the engine), `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
 
 ## Key design decisions (components 1–2)
 
@@ -191,13 +191,28 @@ Later phases add `engine/`, `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`
 | **Search is a function, not an endpoint** | The agent calls it as a tool with the employee from the signed-in session; an HR "preview as employee" may come with the admin console. Outages raise rather than returning `[]`, so they can't look like "no policy covers this". |
 | **MongoDB and Ollama addresses from env vars** (`MONGODB_URI`, `OLLAMA_URL`) | They differ between a laptop and Docker Compose while company config doesn't. Defaults match local development. |
 
+## Key design decisions (component 4: onboarding engine) — agreed, not yet built
+
+| Decision | Why |
+|---|---|
+| **Plans are created explicitly** (`create_plan(employee_id)`, a CLI now, the admin console later); one plan per employee | Tasks like `laptop-setup` are due before the start date, so the plan must exist before the new hire ever talks to the agent. A unique index on `employee_id` refuses a second plan. |
+| **A plan copies its tasks from the blueprint** (title, mode, owner, connector action, real due date); tasks that don't apply are left out and dependencies on them count as done | Blueprints aren't versioned, so a link would let an HR edit change a plan mid-onboarding. Re-syncing plans with blueprint edits is a future improvement (TODO.md). |
+| **Statuses:** `todo` → `in_progress` → `done`, plus `waiting_on_someone`, `failed`, `skipped`; `blocked` is calculated from dependencies, never stored | A stored "blocked" can go stale; a calculated one can't. |
+| **Who completes what:** `agent_does` when the connector returns `completed`; `agent_guides` when the user says so; `human_handles` when its ticket closes, the user says so, or HR marks it, whichever comes first. Every change records who made it and when | The people doing `human_handles` work don't use the app in v1, so completion has to come from their system, the new hire or HR. The record lets HR see how each task got done. |
+| **Connector actions by mode:** `agent_does` is run by the agent in conversation after the user confirms; a `human_handles` handoff (e.g. a ticket) is opened by the engine itself as soon as the task can start; a failed or not-connected handoff becomes visible to HR | Handoffs often fall before day one, when there's no user to confirm, and they're the company asking its own staff, not the agent acting for the employee. |
+| **HR sync is one-way and start date only:** a moved start date recalculates due dates of unfinished tasks. No mirroring into Frappe's Employee Onboarding | Keeps `HRProvider` unchanged. Re-filtering on location/role changes and mirroring are future improvements (TODO.md). |
+| **Due status is calculated, reminders are deferred:** upcoming / due soon / due today / overdue, worked out from today's date whenever the plan is loaded | Nothing to schedule and nothing to go stale. Proactive reminders are a future improvement (TODO.md). |
+| **Events are written in the same transaction as the status change** (org-owned `events` collection, fixed catalog of event types); XP is calculated from them, not awarded by subscribers | No bus, no "award once" logic, nothing lost on a crash, and changed XP rules apply to past events automatically. |
+| **One document per plan, tasks inside; a `version` number guards against lost updates** | Plans are small and always used whole. A write only succeeds if the version is still the one that was read, so two simultaneous changes can't overwrite each other. |
+
 ## Build plan
 
 1. ✅ Core models and validation
 2. ✅ Adapter layer (HR/Ticketing/LLM interfaces, Frappe HR, Anthropic, email/calendar/ticketing stubs)
 3. ✅ Policy ingestion and search (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
-4. Onboarding engine (plan instantiation, state, HR sync, deadline nudges, domain events)
+4. Onboarding engine (plan instantiation, state, HR sync, due status, domain events; reminders deferred, see TODO.md)
 5. Agent core (tool loop, prompt assembly, confirmations, action log)
+   - Policy answers: the agent judges whether the retrieved passages actually answer the question (no score cut-off: relevant and irrelevant passages score in the same range). If they look weak, it searches again with rephrased wording ("holiday" → "paid leave / time off") before saying "I don't know" and escalating. Found in component 3: the same question ranked the right passage 1st or 4th depending on wording.
 6. Chat API (SSE typed events)
 7. Employee web app (PWA)
 8. HR admin console
@@ -211,4 +226,4 @@ Later phases add `engine/`, `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`
 
 1. ~~**Embeddings (needed for component 3).**~~ **Decided:** Ollama behind an `EmbeddingProvider` interface, default model `qwen3-embedding:4b` (configurable; `0.6b` for CPU-only servers). Chosen over `sentence-transformers` to avoid PyTorch, to keep the adapter a plain async HTTP adapter, and because the same service can later serve a self-hosted LLM.
 2. **Frappe HR hasn't been run live.** MongoDB vector search is now verified against `mongodb-atlas-local` (integration tests). The Frappe adapter is still only tested against mocked HTTP responses shaped like Frappe's documented `/api/resource` and `/api/method` APIs; the leave-balance method name (`hrms...get_leave_details`) in particular needs a live check.
-3. **HR sync for onboarding tasks** (component 4) — Frappe's "Employee Onboarding" doctype has its own activity list. Do we mirror our plan into it (HR sees progress in Frappe) or keep progress only in our admin console? This decides the extra `HRProvider` methods.
+3. ~~**HR sync for onboarding tasks** (component 4).~~ **Decided:** no mirroring into Frappe's "Employee Onboarding" doctype in v1; HR sees progress in our admin console, and `HRProvider` needs no new methods. Sync is one-way: a moved start date in the HR system recalculates due dates. Mirroring is logged in TODO.md as a future improvement.

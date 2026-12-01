@@ -19,8 +19,8 @@ from typing import Any
 
 from onboarding_agent.adapters.base import ActionResult, field_label, spoken_list
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
-from onboarding_agent.models.attributes import CustomFieldDef
-from onboarding_agent.models.employee import Employee, coerce_custom_fields, validate_custom_fields
+from onboarding_agent.models.core.attributes import CustomFieldDef
+from onboarding_agent.models.core.employee import Employee, coerce_custom_fields, validate_custom_fields
 
 
 class CoercingHRProvider(HRProvider):

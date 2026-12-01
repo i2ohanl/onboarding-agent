@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from onboarding_agent.adapters.base import ActionResult
-from onboarding_agent.models.employee import Employee
+from onboarding_agent.models.core.employee import Employee
 
 
 class LeaveBalance(BaseModel):

@@ -20,7 +20,7 @@ from onboarding_agent.adapters.interfaces.calendar import CalendarProvider, Meet
 from onboarding_agent.adapters.interfaces.email import EmailMessage, EmailProvider
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
 from onboarding_agent.adapters.interfaces.ticketing import Ticket, TicketingProvider, TicketRequest
-from onboarding_agent.models.employee import Employee
+from onboarding_agent.models.core.employee import Employee
 
 
 class NotConnectedHR(HRProvider):

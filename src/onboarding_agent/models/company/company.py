@@ -8,10 +8,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
-from onboarding_agent.models.common import StrictModel
-from onboarding_agent.models.attributes import CustomFieldDef
-from onboarding_agent.models.persona import Persona, PersonaLimits, check_avatar_catalog
-from onboarding_agent.models.progression import ProgressionConfig
+from onboarding_agent.models.core.common import StrictModel
+from onboarding_agent.models.core.attributes import CustomFieldDef
+from onboarding_agent.models.persona.persona import Persona, PersonaLimits, check_avatar_catalog
+from onboarding_agent.models.progression.progression import ProgressionConfig
 
 ENV_VAR_NAME = r"^[A-Z][A-Z0-9_]*$"
 

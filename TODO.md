@@ -36,17 +36,11 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Found reviewing `persona.py`.
   `config/company.yaml` lists `/static/avatars/{wren,robin,finch}.png`; no files exist. Left until there's a web app. Option then: `check_config` verifies each catalog path exists.
 
-- **Progression event types aren't checked against real events.**
-  Found reviewing `progression.py`.
-  An XP rule for `task_complete` (typo) loads fine and silently awards nothing. Needs the list of domain events, which doesn't exist yet.
-  Option: an event catalog (like `CONNECTOR_ACTIONS`) that `ProgressionConfig` validates against.
-  Matters from: onboarding engine (domain events) / progression.
-
 - **One timezone for the whole company.**
   Found reviewing `company.py`.
   `timezone: Europe/London`, but employees are also in Austin. Deadlines are dates, so they're fine; time-of-day nudges ("due today", sent at 9am London) would reach Austin at 3am.
   Option: timezone per location (a map in config) or per employee (from the HR system).
-  Matters from: onboarding engine (deadline nudges).
+  Matters from: deadline reminders (deferred, see Good to haves). Until then only "what day is today" uses it, when working out due status.
 
 - **With the HR connector off, there's no onboarding at all.**
   Found reviewing `not_connected.py`.
@@ -62,7 +56,8 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 - **Retrieval misses answers phrased in different words.**
   Found trying the demo policies (component 3).
   For "How much holiday do I get?", an Austin contractor's right answer (Contractor Guide → Time off, "Contractors don't receive paid leave") ranks 4th, below unrelated remote-work passages; for "Do I get paid time off?" it ranks 1st. Scores also don't separate relevant from irrelevant well (≈0.71–0.76 for both here), so a fixed score cut-off for "I don't know" won't work.
-  Options: return ~5 passages and let the agent judge relevance (current plan); let the agent search again with rephrased queries (component 5); compare `qwen3-embedding:8b`; add keyword search alongside vectors. Measure with the evaluation set (component 13).
+  Planned (README → Build plan, component 5): the agent judges relevance and searches again with rephrased wording.
+  Still open: compare `qwen3-embedding:8b`; add keyword search alongside vectors for exact terms ("I-9", "P45"). Decide with the evaluation set (component 13).
 
 - **Changing filterable attributes rebuilds the search index.**
   Found building `policies/store.py`.
@@ -77,6 +72,11 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Option: root user + app user with credentials from `.env`, `MONGODB_URI` carrying them. Matters from: Docker Compose packaging.
 
 ## Decided, not yet implemented
+
+- **Progression event types aren't checked against real events.**
+  Found reviewing `progression.py`. An XP rule for `task_complete` (typo) loads fine and silently awards nothing.
+  Decided planning component 4: a fixed catalog of event types in code (like `CONNECTOR_ACTIONS`) that `ProgressionConfig` validates against. Events are stored in an org-owned `events` collection, written in the same transaction as the status change; XP is calculated from them when needed, not awarded by subscribers.
+  Implement in: onboarding engine (catalog + events) / progression (validation, XP calculation).
 
 - **A dependency on a task that doesn't apply to the employee counts as done.**
   Found reviewing `blueprint.py`. E.g. a task depending on London-only `right-to-work-uk` must not block an Austin hire.
@@ -123,6 +123,23 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 
 - **Proper labels for fields in spoken messages.**
   Found reviewing `not_connected.py`. Messages now use `field_label()`, which only replaces underscores ("tshirt size", "visa expiry"). A real label ("T-shirt size", "Visa expiry date") would need an optional `label` on `CustomFieldDef` (and for standard fields), passed to the adapters that write messages.
+
+- **Blueprint edits don't reach existing plans.**
+  Decided planning component 4: a plan copies its tasks from the blueprint when it's created, so later edits to the blueprint (new task, changed deadline or owner) only affect new hires.
+  Future improvement: a "re-sync plan" action that applies blueprint changes to in-flight plans without losing task progress.
+  Same for employee changes: v1 only follows a moved start date (due dates recalculated). A change of location, role or employment type would change which tasks apply (London → Austin swaps the right-to-work check for the I-9), but the plan keeps its original tasks.
+
+- **Mirror plan progress into the HR system.**
+  Decided planning component 4 (README open question 3): in v1, HR sees onboarding progress only in our admin console. Frappe has its own "Employee Onboarding" checklist, and HR would rather see one up-to-date picture in the system they already use, so long term both should always match.
+  Future improvement: an optional HR-adapter capability that keeps the HR system's onboarding checklist in step with our plan (every task status change pushed). Optional, because not every HR system has an onboarding checklist.
+
+- **Handoffs land in the owner's own task list.**
+  Found planning component 4. The people who handle `human_handles` tasks (IT, a manager, HR) are employees too, so they'll have their own agent. In v1 they only see the handoff in their own system (e.g. a service-desk ticket), and the task is ticked off by the ticket closing, the new hire or HR.
+  Future improvement: a handoff also becomes a pending task in the owner's own agent, separate from any HR blueprint (work assigned *to* them, not their own onboarding), and they can mark it done there. Needs owners resolved to real employees, not just a label like "IT Service Desk".
+
+- **Deadline reminders.**
+  Decided planning component 4: not needed for the MVP. The engine works out each task's due status (upcoming / due soon / due today / overdue) from today's date whenever the plan is loaded, so the agent can answer "what's due?", but nobody is reminded proactively.
+  Future improvement: the agent raises due-soon and overdue tasks when a chat opens, and the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); the "due soon" window becomes a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
 
 - **Escalation routing by topic.**
   Found reviewing `company.py`. There's one `escalation` contact for everything, so a laptop question and a payroll question both go to the People Team. Routing by topic (IT → IT Service Desk, pay → Payroll) would be a natural next step.

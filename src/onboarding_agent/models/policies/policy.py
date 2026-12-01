@@ -12,7 +12,7 @@ from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
-from onboarding_agent.models.common import Conditions, DataOwner, StrictModel
+from onboarding_agent.models.core.common import Conditions, DataOwner, StrictModel
 
 POLICY_ID = r"^[a-z][a-z0-9_-]*$"
 

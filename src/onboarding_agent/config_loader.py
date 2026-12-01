@@ -11,9 +11,9 @@ from typing import TypeVar
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from onboarding_agent.models.blueprint import Blueprint
-from onboarding_agent.models.company import CompanyConfig, ConnectorConfig, LLMConfig
-from onboarding_agent.models.attributes import validate_conditions
+from onboarding_agent.models.onboarding.blueprint import Blueprint
+from onboarding_agent.models.company.company import CompanyConfig, ConnectorConfig, LLMConfig
+from onboarding_agent.models.core.attributes import validate_conditions
 
 M = TypeVar("M", bound=BaseModel)
 

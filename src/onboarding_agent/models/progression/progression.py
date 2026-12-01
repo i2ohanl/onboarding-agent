@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pydantic import Field, model_validator
 
-from onboarding_agent.models.common import StrictModel
+from onboarding_agent.models.core.common import StrictModel
 
 EVENT_TYPE = r"^[a-z][a-z0-9_.]*$"
 

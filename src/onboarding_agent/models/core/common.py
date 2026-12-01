@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, RootModel, field_validator
 
 if TYPE_CHECKING:
-    from onboarding_agent.models.employee import Employee
+    from onboarding_agent.models.core.employee import Employee
 
 ATTRIBUTE_NAME = r"^[a-z][a-z0-9_]*$"
 

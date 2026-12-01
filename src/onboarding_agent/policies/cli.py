@@ -21,10 +21,10 @@ from pydantic import Field
 from onboarding_agent.adapters.base import AdapterError
 from onboarding_agent.adapters.registry import build_embeddings
 from onboarding_agent.config_loader import ConfigError, load_yaml_model
-from onboarding_agent.models.common import StrictModel
-from onboarding_agent.models.company import CompanyConfig
-from onboarding_agent.models.employee import Employee
-from onboarding_agent.models.policy import PolicyUpload
+from onboarding_agent.models.core.common import StrictModel
+from onboarding_agent.models.company.company import CompanyConfig
+from onboarding_agent.models.core.employee import Employee
+from onboarding_agent.models.policies.policy import PolicyUpload
 from onboarding_agent.policies.audience import filterable_attributes
 from onboarding_agent.policies.ingest import IngestionError, ingest_policy, validate_upload
 from onboarding_agent.policies.search import search_policies

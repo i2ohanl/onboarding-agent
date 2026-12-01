@@ -173,7 +173,7 @@ async def test_unreachable_mongodb_is_a_store_error_not_a_hang():
         store = MongoPolicyStore(client, client["nowhere"])
         with pytest.raises(StoreError, match="couldn't prepare MongoDB"):
             await store.ensure_ready(DIMS, ATTRS)
-        from onboarding_agent.models.policy import PolicyDocument
+        from onboarding_agent.models.policies.policy import PolicyDocument
         started = time.monotonic()
         with pytest.raises(StoreError, match="couldn't save"):
             await store.replace_policy(PolicyDocument(policy_id="x", title="X", content="x"), [])

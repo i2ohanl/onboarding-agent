@@ -18,9 +18,9 @@ from pydantic import ValidationError
 from onboarding_agent.adapters.base import AdapterError
 from onboarding_agent.adapters.interfaces.embeddings import EmbeddingProvider
 from onboarding_agent.config_loader import format_validation_error
-from onboarding_agent.models.attributes import validate_conditions
-from onboarding_agent.models.company import CompanyConfig
-from onboarding_agent.models.policy import PolicyChunk, PolicyDocument, PolicyUpload
+from onboarding_agent.models.core.attributes import validate_conditions
+from onboarding_agent.models.company.company import CompanyConfig
+from onboarding_agent.models.policies.policy import PolicyChunk, PolicyDocument, PolicyUpload
 from onboarding_agent.policies.audience import encode_audience, filterable_attributes
 from onboarding_agent.policies.chunking import MAX_CHUNKS_PER_POLICY, chunk_sections, embedding_text
 from onboarding_agent.policies.parsing import ParseError, parse_policy_file, sections_to_markdown

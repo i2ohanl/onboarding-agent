@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from onboarding_agent.adapters.base import ActionResult, AdapterError, spoken_fields
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
-from onboarding_agent.models.employee import Employee
+from onboarding_agent.models.core.employee import Employee
 
 # canonical Employee field -> standard Frappe HRMS Employee field
 DEFAULT_FIELD_MAP: dict[str, str] = {

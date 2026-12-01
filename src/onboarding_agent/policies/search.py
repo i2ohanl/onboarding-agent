@@ -17,8 +17,8 @@ from __future__ import annotations
 from typing import Any
 
 from onboarding_agent.adapters.interfaces.embeddings import EmbeddingProvider
-from onboarding_agent.models.employee import Employee
-from onboarding_agent.models.policy import PolicyHit
+from onboarding_agent.models.core.employee import Employee
+from onboarding_agent.models.policies.policy import PolicyHit
 from onboarding_agent.policies.audience import employee_filter
 from onboarding_agent.policies.store import PolicyStore
 

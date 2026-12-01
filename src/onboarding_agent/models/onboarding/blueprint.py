@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from onboarding_agent.models.common import Conditions, StrictModel
+from onboarding_agent.models.core.common import Conditions, StrictModel
 
 TASK_ID = r"^[a-z][a-z0-9_-]*$"
 

@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from onboarding_agent.models import Blueprint
-from onboarding_agent.models.blueprint import parse_deadline_offset
+from onboarding_agent.models.onboarding.blueprint import parse_deadline_offset
 
 
 def task(id: str, **kw) -> dict:
@@ -98,7 +98,7 @@ def test_action_catalog_matches_the_interfaces():
     from onboarding_agent.adapters.interfaces import (
         CalendarProvider, EmailProvider, HRProvider, TicketingProvider,
     )
-    from onboarding_agent.models.blueprint import CONNECTOR_ACTIONS
+    from onboarding_agent.models.onboarding.blueprint import CONNECTOR_ACTIONS
 
     interfaces = {"hr": HRProvider, "ticketing": TicketingProvider, "email": EmailProvider, "calendar": CalendarProvider}
     for connector, interface in interfaces.items():

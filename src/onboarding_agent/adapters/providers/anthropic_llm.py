@@ -28,7 +28,7 @@ from onboarding_agent.adapters.interfaces.llm import (
     TurnComplete,
     Usage,
 )
-from onboarding_agent.models.company import LLMConfig
+from onboarding_agent.models.company.company import LLMConfig
 
 PROVIDER = "anthropic"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"

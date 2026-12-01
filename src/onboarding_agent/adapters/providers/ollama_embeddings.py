@@ -16,7 +16,7 @@ import httpx
 
 from onboarding_agent.adapters.base import AdapterError
 from onboarding_agent.adapters.interfaces.embeddings import EmbeddingProvider
-from onboarding_agent.models.company import EmbeddingConfig
+from onboarding_agent.models.company.company import EmbeddingConfig
 
 URL_ENV = "OLLAMA_URL"
 DEFAULT_URL = "http://localhost:11434"

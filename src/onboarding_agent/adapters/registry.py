@@ -40,7 +40,7 @@ from onboarding_agent.adapters.providers.ollama_embeddings import OllamaEmbeddin
 from onboarding_agent.adapters.providers.frappe_hr import FrappeHRProvider, FrappeSettings
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.config_loader import ConfigError, format_validation_error, resolve_credentials
-from onboarding_agent.models.company import CompanyConfig, ConnectorConfig, EmbeddingConfig, LLMConfig
+from onboarding_agent.models.company.company import CompanyConfig, ConnectorConfig, EmbeddingConfig, LLMConfig
 
 
 @dataclass(frozen=True)

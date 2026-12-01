@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from onboarding_agent.models.common import Conditions, StrictModel
+from onboarding_agent.models.core.common import Conditions, StrictModel
 
 IDENTIFIER = r"^[a-z][a-z0-9_]*$"
 

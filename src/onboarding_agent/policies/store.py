@@ -22,7 +22,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 from pymongo.operations import SearchIndexModel
 
-from onboarding_agent.models.policy import PolicyChunk, PolicyDocument, PolicyHit
+from onboarding_agent.models.policies.policy import PolicyChunk, PolicyDocument, PolicyHit
 from onboarding_agent.policies.audience import AUDIENCE_FIELD, filter_paths
 
 POLICIES = "policies"

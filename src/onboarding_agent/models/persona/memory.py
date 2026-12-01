@@ -21,7 +21,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field
 
-from onboarding_agent.models.common import DataOwner, StrictModel
+from onboarding_agent.models.core.common import DataOwner, StrictModel
 
 MAX_MEMORY_ITEMS = 50  # per user
 

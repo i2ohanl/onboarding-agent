@@ -8,8 +8,8 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
-from onboarding_agent.models.attributes import STANDARD_ATTRIBUTES, CustomFieldDef
-from onboarding_agent.models.common import DataOwner
+from onboarding_agent.models.core.attributes import STANDARD_ATTRIBUTES, CustomFieldDef
+from onboarding_agent.models.core.common import DataOwner
 
 CustomValue = str | int | float | bool | date | None
 

@@ -8,7 +8,7 @@ from typing import Any
 
 from onboarding_agent.adapters.base import AdapterError
 from onboarding_agent.adapters.interfaces.embeddings import EmbeddingProvider
-from onboarding_agent.models.policy import PolicyChunk, PolicyDocument, PolicyHit
+from onboarding_agent.models.policies.policy import PolicyChunk, PolicyDocument, PolicyHit
 
 
 def make_pdf(pages: list[str]) -> bytes:

@@ -3,7 +3,7 @@ from policy_helpers import FakeEmbedder, FakeStore
 
 from onboarding_agent.adapters.base import AdapterError
 from onboarding_agent.models import Conditions, CustomFieldDef
-from onboarding_agent.models.policy import PolicyHit
+from onboarding_agent.models.policies.policy import PolicyHit
 from onboarding_agent.policies.audience import encode_audience, employee_filter, filterable_attributes
 from onboarding_agent.policies.search import MAX_LIMIT, search_policies, search_filter
 from onboarding_agent.policies.store import StoreError, vector_index_definition

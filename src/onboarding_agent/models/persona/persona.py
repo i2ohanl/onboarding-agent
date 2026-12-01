@@ -15,7 +15,7 @@ from typing import ClassVar
 
 from pydantic import Field
 
-from onboarding_agent.models.common import DataOwner, StrictModel
+from onboarding_agent.models.core.common import DataOwner, StrictModel
 
 AVATAR_ID = r"^[a-z][a-z0-9_-]*$"
 

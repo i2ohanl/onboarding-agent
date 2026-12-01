@@ -8,7 +8,7 @@ from onboarding_agent.models import (
     PolicyDocument, ProgressionConfig, UserMemory, validate_conditions,
     coerce_custom_fields, validate_custom_fields,
 )
-from onboarding_agent.models.company import ConnectorConfig
+from onboarding_agent.models.company.company import ConnectorConfig
 
 
 # ---- Conditions -------------------------------------------------------------
@@ -148,7 +148,7 @@ def test_memory_item_length_limit():
 
 
 def test_memory_is_strict_and_capped():
-    from onboarding_agent.models.memory import MAX_MEMORY_ITEMS
+    from onboarding_agent.models.persona.memory import MAX_MEMORY_ITEMS
 
     now = "2026-11-15T10:00:00Z"
     item = {"user_id": "u1", "kind": "fact", "content": "Has a dog called Miso", "source": "user", "created_at": now, "updated_at": now}

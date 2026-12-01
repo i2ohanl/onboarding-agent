@@ -16,9 +16,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from onboarding_agent.models.attributes import STANDARD_ATTRIBUTES, CustomFieldDef
-from onboarding_agent.models.common import Conditions
-from onboarding_agent.models.employee import Employee
+from onboarding_agent.models.core.attributes import STANDARD_ATTRIBUTES, CustomFieldDef
+from onboarding_agent.models.core.common import Conditions
+from onboarding_agent.models.core.employee import Employee
 
 AUDIENCE_FIELD = "audience"
 
