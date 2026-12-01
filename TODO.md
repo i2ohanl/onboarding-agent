@@ -150,8 +150,8 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Future improvement: a handoff also becomes a pending task in the owner's own agent, separate from any HR blueprint (work assigned *to* them, not their own onboarding), and they can mark it done there. Needs owners resolved to real employees, not just a label like "IT Service Desk".
 
 - **Deadline reminders.**
-  Decided planning component 4: not needed for the MVP. The engine works out each task's due status (upcoming / due soon / due today / overdue) from today's date whenever the plan is loaded, so the agent can answer "what's due?", but nobody is reminded proactively.
-  Future improvement: the agent raises due-soon and overdue tasks when a chat opens, and the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); the "due soon" window becomes a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
+  Decided planning component 4: not needed for the MVP. The engine works out each task's due status (upcoming / due today / overdue) from today's date whenever the plan is loaded, so the agent can answer "what's due?", but nobody is reminded proactively.
+  Future improvement: the agent raises due-soon and overdue tasks when a chat opens, and the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); a "due soon" status with its window as a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
 
 - **Escalation routing by topic.**
   Found reviewing `company.py`. There's one `escalation` contact for everything, so a laptop question and a payroll question both go to the People Team. Routing by topic (IT → IT Service Desk, pay → Payroll) would be a natural next step.
