@@ -2,9 +2,10 @@
 
 Badges are deliberately left out of the POC (see TODO.md → Good to haves).
 
-Event types are plain strings (``task_completed``, ``policy_question_answered``,
-...), so a future feature adds XP by emitting a new event type and adding a
-rule in config; the progression system itself does not change.
+XP rules name event types from the catalog in ``models/core/events.py``, so a
+typo (``task_complete``) fails when the config loads instead of silently
+awarding nothing. A future feature adds XP by emitting a new event type (added
+to the catalog) and adding a rule in config; progression itself doesn't change.
 
 Every completed blueprint task counts, including ``human_handles`` ones done
 by someone else: progress is a tick off the employee's checklist, not a reward
@@ -16,12 +17,11 @@ from __future__ import annotations
 from pydantic import Field, model_validator
 
 from onboarding_agent.models.core.common import StrictModel
-
-EVENT_TYPE = r"^[a-z][a-z0-9_.]*$"
+from onboarding_agent.models.core.events import EventType
 
 
 class XpRule(StrictModel):
-    event_type: str = Field(pattern=EVENT_TYPE)
+    event_type: EventType
     xp: int = Field(ge=0)
     description: str = ""
 

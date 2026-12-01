@@ -2,7 +2,9 @@
 
 from onboarding_agent.models.core.attributes import STANDARD_ATTRIBUTES, CustomFieldDef, validate_conditions
 from onboarding_agent.models.onboarding.blueprint import Blueprint, BlueprintTask, ConnectorAction, TaskMode
+from onboarding_agent.models.core.actor import Actor, ActorKind
 from onboarding_agent.models.core.common import Conditions, DataOwner
+from onboarding_agent.models.core.events import DomainEvent, EventType
 from onboarding_agent.models.company.company import (
     CompanyConfig, ConnectorConfig, EmbeddingConfig, EscalationContact, LLMConfig,
 )
@@ -15,6 +17,7 @@ from onboarding_agent.models.policies.policy import PolicyChunk, PolicyDocument,
 from onboarding_agent.models.progression.progression import LevelDef, ProgressionConfig, XpRule
 
 __all__ = [
+    "Actor", "ActorKind", "DomainEvent", "EventType",
     "Blueprint", "BlueprintTask", "CompanyConfig", "Conditions", "ConnectorAction",
     "ConnectorConfig", "CustomFieldDef", "DataOwner", "EmbeddingConfig", "Employee", "EscalationContact", "LLMConfig",
     "LevelDef", "MemoryItem", "EffectivePersona", "Persona", "PersonaLimits", "PersonaOverrides", "PolicyChunk", "PolicyDocument", "PolicyHit", "PolicyUpload",

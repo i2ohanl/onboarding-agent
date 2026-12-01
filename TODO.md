@@ -78,10 +78,9 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 
 ## Decided, not yet implemented
 
-- **Progression event types aren't checked against real events.**
-  Found reviewing `progression.py`. An XP rule for `task_complete` (typo) loads fine and silently awards nothing.
-  Decided planning component 4: a fixed catalog of event types in code (like `CONNECTOR_ACTIONS`) that `ProgressionConfig` validates against. Events are stored in an org-owned `events` collection, written in the same transaction as the status change; XP is calculated from them when needed, not awarded by subscribers.
-  Implement in: onboarding engine (catalog + events) / progression (validation, XP calculation).
+- **XP is calculated from stored events.**
+  Decided planning component 4. The event catalog and the `xp_rules` check against it are done (`models/core/events.py`). Still to do: progression reads a user's events and adds up XP with the current rules (no subscribers, nothing awarded or stored). Per-task XP overrides from the blueprint must reach that calculation (e.g. carried on the `task_completed` event or looked up in the plan).
+  Implement in: progression.
 
 - **A dependency on a task that doesn't apply to the employee counts as done.**
   Found reviewing `blueprint.py`. E.g. a task depending on London-only `right-to-work-uk` must not block an Austin hire.

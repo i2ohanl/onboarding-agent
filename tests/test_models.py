@@ -177,7 +177,7 @@ def test_progression_levels_and_xp():
     })
     assert cfg.xp_for("task_completed") == 50
     assert cfg.xp_for("task_completed", override=80) == 80
-    assert cfg.xp_for("some_future_event") == 0  # new event types need no code change
+    assert cfg.xp_for("task_skipped") == 0  # an event type with no rule earns nothing
     assert cfg.level_for(99).level == 1
     assert cfg.level_for(100).level == 2
 
