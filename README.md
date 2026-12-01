@@ -2,7 +2,7 @@
 
 A personal AI agent that a company runs on its own infrastructure. Every employee gets their own agent; in v1 it onboards new hires and answers HR questions with cited policies.
 
-> Status: components 1–2 (models, adapters) are done; component 3 (policy ingestion and search) is done. Everything else below is the plan.
+> Status: components 1–3 (models, adapters, policy ingestion and search) are done; component 4 (onboarding engine) is implemented and awaiting review. Everything else below is the plan.
 
 ## Quick start
 
@@ -21,6 +21,17 @@ brew install ollama && ollama pull qwen3-embedding:4b   # native on a Mac, so it
 uv run python -m onboarding_agent.policies.cli ingest seed/policies/policies.yaml
 uv run python -m onboarding_agent.policies.cli search "How much holiday do I get?" --attr location=London --attr employment_type=full_time
 uv run pytest -m integration                       # tests against local MongoDB/Ollama (localhost only)
+```
+
+Onboarding (component 4) needs only MongoDB. The demo's HR system is `seed/employees.yaml`; ticketing is off, so the laptop ticket shows up as a problem for HR:
+
+```bash
+uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001       # HR starts onboarding for Priya
+uv run python -m onboarding_agent.onboarding.cli show HR-EMP-00001         # her plan: status, blocked, due, problems
+uv run python -m onboarding_agent.onboarding.cli complete HR-EMP-00001 welcome-chat --as employee
+uv run python -m onboarding_agent.onboarding.cli skip HR-EMP-00001 read-handbook --hr-id hr-anna
+uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001       # what happened, who did it
+uv run python -m onboarding_agent.onboarding.cli list                      # every plan
 ```
 
 ## Architecture
@@ -119,12 +130,22 @@ onboarding-agent/
 │   │   ├── core/                 #   shared by several features
 │   │   │   ├── common.py         #     DataOwner, StrictModel, Conditions (shared audience filter)
 │   │   │   ├── attributes.py     #     attribute vocabulary: standard + custom field defs, condition checks
-│   │   │   └── employee.py       #     Employee + custom-field value coercion/validation
+│   │   │   ├── employee.py       #     Employee + custom-field value coercion/validation
+│   │   │   ├── actor.py          #     who made a change: employee / agent / hr / system
+│   │   │   └── events.py         #     domain events + the fixed catalog of event types
 │   │   ├── company/company.py    #   CompanyConfig, LLM + connector config
-│   │   ├── onboarding/blueprint.py #  Blueprint/tasks + graph & deadline validation
+│   │   ├── onboarding/           #   blueprint.py: blueprint + graph & deadline validation;
+│   │   │                         #   plan.py: an employee's plan (tasks, status, handoff, problem)
 │   │   ├── policies/policy.py    #   PolicyDocument (re-upload replaces; no versions in v1)
 │   │   ├── persona/              #   persona.py: Persona, limits, overrides; memory.py: user memory (user-owned)
 │   │   └── progression/progression.py # XP rules and levels (config)
+│   ├── onboarding/               # [4] onboarding engine
+│   │   ├── plan.py               #   pure logic: build a plan, blocked, complete/skip, handoffs, reschedule
+│   │   ├── due.py                #   due status (upcoming / due today / overdue) in the company timezone
+│   │   ├── store.py              #   MongoDB: plans + events in one transaction, version check
+│   │   ├── view.py               #   a plan as read: + blocked, waiting on, due status
+│   │   ├── service.py            #   create / get (refresh) / complete / skip; HR + ticketing via adapters
+│   │   └── cli.py                #   create / show / complete / skip / events / list
 │   ├── policies/                 # [3] policy ingestion and search
 │   │   ├── parsing.py            #   PDF/DOCX/Markdown → sections (heading path + text, or page)
 │   │   ├── chunking.py           #   sections → passages within a length cap, never across sections
@@ -154,7 +175,7 @@ onboarding-agent/
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
-Later phases add `onboarding/` (the engine), `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
+Later phases add `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
 
 ## Key design decisions (components 1–2)
 
@@ -193,11 +214,11 @@ Later phases add `onboarding/` (the engine), `agent/`, `api/`, `mcp_servers/`, `
 | **Search is a function, not an endpoint** | The agent calls it as a tool with the employee from the signed-in session; an HR "preview as employee" may come with the admin console. Outages raise rather than returning `[]`, so they can't look like "no policy covers this". |
 | **MongoDB and Ollama addresses from env vars** (`MONGODB_URI`, `OLLAMA_URL`) | They differ between a laptop and Docker Compose while company config doesn't. Defaults match local development. |
 
-## Key design decisions (component 4: onboarding engine) — agreed, not yet built
+## Key design decisions (component 4: onboarding engine)
 
 | Decision | Why |
 |---|---|
-| **Plans are created explicitly** (`create_plan(employee_id)`, a CLI now, the admin console later); one plan per employee | Tasks like `laptop-setup` are due before the start date, so the plan must exist before the new hire ever talks to the agent. A unique index on `employee_id` refuses a second plan. |
+| **Plans are created explicitly** (`create_plan(employee_id)`, a CLI now, the admin console later); one plan per employee | Tasks like `laptop-setup` are due before the start date, so the plan must exist before the new hire ever talks to the agent. The plan's MongoDB `_id` is the `employee_id`, so a second plan is refused. |
 | **A plan copies its tasks from the blueprint** (title, mode, owner, connector action, real due date); tasks that don't apply are left out and dependencies on them count as done | Blueprints aren't versioned, so a link would let an HR edit change a plan mid-onboarding. Re-syncing plans with blueprint edits is a future improvement (TODO.md). |
 | **Three statuses: `todo`, `done`, `skipped`** (a checklist, not a project tracker), plus an optional `problem` text for HR; `blocked` is calculated from dependencies, never stored | An unfinished `human_handles` task is always waiting on its owner, and `handoff` says whether a ticket exists, so "waiting" needs no status. A failed connector action is told to the user straight away; a failed handoff is the only failure HR must see, and it's a `problem`. A stored "blocked" could go stale. |
 | **Who completes what:** the agent marks `agent_does` done after the connector succeeds; the employee marks their `agent_guides` and `human_handles` tasks done; the system marks a task done when its ticket is resolved; HR can do anything, including skip. Every change records who made it (`Actor`) and when | The people doing `human_handles` work don't use the app in v1, so completion has to come from their system, the new hire or HR. The record lets HR see how each task got done. |
@@ -216,7 +237,7 @@ Later phases add `onboarding/` (the engine), `agent/`, `api/`, `mcp_servers/`, `
 1. ✅ Core models and validation
 2. ✅ Adapter layer (HR/Ticketing/LLM interfaces, Frappe HR, Anthropic, email/calendar/ticketing stubs)
 3. ✅ Policy ingestion and search (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
-4. Onboarding engine (plan instantiation, state, HR sync, due status, domain events; reminders deferred, see TODO.md)
+4. ✅ Onboarding engine (plan instantiation, state, HR sync, due status, domain events; reminders deferred, see TODO.md)
 5. Agent core (tool loop, prompt assembly, confirmations, action log)
    - Policy answers: the agent judges whether the retrieved passages actually answer the question (no score cut-off: relevant and irrelevant passages score in the same range). If they look weak, it searches again with rephrased wording ("holiday" → "paid leave / time off") before saying "I don't know" and escalating. Found in component 3: the same question ranked the right passage 1st or 4th depending on wording.
 6. Chat API (SSE typed events)

@@ -37,5 +37,6 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 ## Status
 - Components 1–2 (models + adapters) — done and reviewed.
 - Component 3 (policy ingestion + search) — done and reviewed. Embeddings: Ollama `qwen3-embedding:4b` (native on the dev Mac for GPU); MongoDB `mongodb-atlas-local` via `docker-compose.yml`.
+- Component 4 (onboarding engine) — implemented, awaiting review. Demo HR is the YAML adapter (`seed/employees.yaml`); try it with `onboarding_agent.onboarding.cli`.
 - Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
-- Next: component 4 (onboarding engine).
+- Next: component 5 (agent core).

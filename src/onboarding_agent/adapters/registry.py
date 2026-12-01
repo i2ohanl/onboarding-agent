@@ -162,6 +162,30 @@ def build_embeddings(config: CompanyConfig, env: Mapping[str, str] | None = None
     return spec.build(config.embeddings, os.environ if env is None else env)
 
 
+def _build_one(kind: str, config: CompanyConfig, env: Mapping[str, str] | None, stub: Callable[[], Any]) -> Any:
+    cfg: ConnectorConfig = getattr(config.connectors, kind)
+    try:
+        checked = _check(kind, cfg)
+    except ConfigError as exc:
+        raise ConfigError(f"connector config is invalid:\n  - {exc}") from exc
+    if checked is None:
+        return stub()
+    spec, settings = checked
+    return spec.build(settings, resolve_credentials(cfg, env))
+
+
+def build_hr(config: CompanyConfig, env: Mapping[str, str] | None = None) -> HRProvider:
+    """Just the HR adapter, for tools (like the onboarding CLI) that need no LLM or API keys."""
+    hr = _build_one("hr", config, env, NotConnectedHR)
+    # Same wrapper as build_adapters: custom-field conversion for every real HR adapter.
+    return CoercingHRProvider(hr, config.custom_fields) if config.connectors.hr.enabled else hr
+
+
+def build_ticketing(config: CompanyConfig, env: Mapping[str, str] | None = None) -> TicketingProvider:
+    """Just the ticketing adapter (the not-connected stand-in when it's switched off)."""
+    return _build_one("ticketing", config, env, NotConnectedTicketing)
+
+
 def build_adapters(config: CompanyConfig, env: Mapping[str, str] | None = None) -> Adapters:
     problems = validate_connectors(config)
     if problems:
