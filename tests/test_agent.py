@@ -135,6 +135,7 @@ async def test_policy_answer_with_citation(london_employee):
 
 
 async def test_an_answer_that_cites_none_of_the_found_passages_is_logged(london_employee, caplog):
+    caplog.set_level("INFO")
     s = setup(london_employee, reply(calls=[("search_policies", {"query": "holiday"})]), reply("You get 25 days."))
     await send(s, "holiday?")
     assert "cites none of the passages" in caplog.text

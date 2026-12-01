@@ -224,7 +224,7 @@ class Agent:
                     # Policy search found passages this turn, yet the answer cites none: either it
                     # rightly found them irrelevant, or it answered without saying where from.
                     # Logged for now; the evaluation set (component 13) checks it properly.
-                    log.warning("answer for %s cites none of the passages found this turn", ctx.employee.id)
+                    log.info("answer for %s cites none of the passages found this turn", ctx.employee.id)
                 yield TurnEnd(reason="complete")
                 return
             results, pending = await self._run_calls(calls, ctx)
