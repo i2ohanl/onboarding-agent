@@ -6,7 +6,8 @@ import pytest
 
 from onboarding_agent.check_config import main
 from onboarding_agent.config_loader import ConfigError, load_config, load_yaml_model, resolve_credentials
-from onboarding_agent.models import Blueprint, CompanyConfig, TaskMode
+from onboarding_agent.adapters.registry import validate_connectors
+from onboarding_agent.models import Blueprint, CompanyConfig, ConnectorConfig, TaskMode
 
 CONFIG = Path(__file__).parent.parent / "config"
 
@@ -51,11 +52,11 @@ def test_blueprint_conditions_are_checked_against_company_fields(tmp_path):
 
 
 def test_check_config_catches_bad_connector_settings(tmp_path, capsys):
-    company = (CONFIG / "company.yaml").read_text().replace("        employment_type:\n", "        employment_typ:\n", 1)
+    company = (CONFIG / "company.yaml").read_text().replace("      path: seed/", "      pth: seed/", 1)
     (tmp_path / "company.yaml").write_text(company)
     (tmp_path / "blueprint.yaml").write_text((CONFIG / "blueprint.yaml").read_text())
     assert main([str(tmp_path)]) == 1
-    assert "employment_typ" in capsys.readouterr().err
+    assert "pth" in capsys.readouterr().err
 
 
 def test_yaml_yes_no_stay_words_and_true_false_stay_booleans(tmp_path):
@@ -91,7 +92,10 @@ def test_check_config_bad_arguments_print_usage(capsys):
 
 
 def test_resolve_credentials():
-    cfg = load_yaml_model(CONFIG / "company.yaml", CompanyConfig).connectors.hr
+    cfg = ConnectorConfig(
+        enabled=True, adapter="frappe",
+        credentials_env={"api_key": "FRAPPE_API_KEY", "api_secret": "FRAPPE_API_SECRET"},
+    )
     env = {"FRAPPE_API_KEY": "k", "FRAPPE_API_SECRET": "s"}
     assert resolve_credentials(cfg, env) == {"api_key": "k", "api_secret": "s"}
     with pytest.raises(ConfigError, match="FRAPPE_API_SECRET"):
@@ -99,3 +103,21 @@ def test_resolve_credentials():
     # Set but empty (e.g. `FRAPPE_API_SECRET=` left blank in .env) counts as missing.
     with pytest.raises(ConfigError, match="FRAPPE_API_SECRET"):
         resolve_credentials(cfg, {"FRAPPE_API_KEY": "k", "FRAPPE_API_SECRET": ""})
+
+
+def test_commented_out_frappe_block_is_valid_when_switched_back():
+    # company.yaml keeps the Frappe settings commented out under the demo's YAML HR block;
+    # switching back must be "delete one block, uncomment the other", not a debugging session.
+    import yaml
+
+    text = (CONFIG / "company.yaml").read_text()
+    start = text.index("  hr:\n    enabled: true\n    adapter: yaml")
+    end = text.index("  # hr:\n")
+    frappe_end = text.index("  ticketing:\n")
+    frappe = "".join(
+        line.replace("  # ", "  ", 1) + "\n" for line in text[end:frappe_end].rstrip("\n").split("\n")
+    )
+    switched = text[:start] + frappe + text[frappe_end:]
+    company = CompanyConfig.model_validate(yaml.safe_load(switched))
+    assert company.connectors.hr.adapter == "frappe"
+    assert validate_connectors(company) == []

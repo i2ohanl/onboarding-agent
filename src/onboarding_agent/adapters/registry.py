@@ -38,6 +38,7 @@ from onboarding_agent.adapters.not_connected import (
 from onboarding_agent.adapters.providers.anthropic_llm import AnthropicLLMProvider
 from onboarding_agent.adapters.providers.ollama_embeddings import OllamaEmbeddingProvider
 from onboarding_agent.adapters.providers.frappe_hr import FrappeHRProvider, FrappeSettings
+from onboarding_agent.adapters.providers.yaml_hr import YamlHRProvider, YamlHRSettings
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.config_loader import ConfigError, format_validation_error, resolve_credentials
 from onboarding_agent.models.company.company import CompanyConfig, ConnectorConfig, EmbeddingConfig, LLMConfig
@@ -52,6 +53,7 @@ class AdapterSpec:
 
 HR_ADAPTERS: dict[str, AdapterSpec] = {
     "frappe": AdapterSpec(FrappeSettings, FrappeHRProvider.from_config, ("api_key", "api_secret")),
+    "yaml": AdapterSpec(YamlHRSettings, YamlHRProvider.from_config),  # demo / local development
 }
 TICKETING_ADAPTERS: dict[str, AdapterSpec] = {}  # "jira" arrives in component 10
 EMAIL_ADAPTERS: dict[str, AdapterSpec] = {}  # out of scope for v1

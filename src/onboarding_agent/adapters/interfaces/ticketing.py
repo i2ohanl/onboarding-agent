@@ -19,7 +19,8 @@ class TicketRequest(BaseModel):
 class Ticket(BaseModel):
     id: str
     summary: str
-    status: str
+    status: str  # the service desk's own wording ("Done", "Resolved", "Closed - Fixed"), for showing people
+    resolved: bool
     url: str | None = None
 
 

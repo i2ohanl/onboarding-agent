@@ -27,28 +27,36 @@ embeddings:
   max_chunk_chars: 1800
 
 connectors:
+  # Demo: employees come from seed/employees.yaml (Frappe hasn't been run live yet).
+  # To use Frappe HR (cloud or self-hosted), delete this block and uncomment the one below.
   hr:
     enabled: true
-    adapter: frappe
+    adapter: yaml
     settings:
-      base_url: http://frappe:8000
-      # canonical Employee field -> Frappe Employee field
-      field_map:
-        location: branch
-      custom_field_map:
-        tshirt_size: custom_tshirt_size
-        dietary_requirements: custom_dietary_requirements
+      path: seed/employees.yaml
       writable_fields: [tshirt_size, dietary_requirements]
-      # Frappe value -> our canonical value (blueprint/policy conditions use the canonical ones)
-      value_map:
-        employment_type:
-          Full-time: full_time
-          Part-time: part_time
-          Contract: contractor
-          Intern: intern
-    credentials_env:
-      api_key: FRAPPE_API_KEY
-      api_secret: FRAPPE_API_SECRET
+  # hr:
+  #   enabled: true
+  #   adapter: frappe
+  #   settings:
+  #     base_url: http://frappe:8000
+  #     # canonical Employee field -> Frappe Employee field
+  #     field_map:
+  #       location: branch
+  #     custom_field_map:
+  #       tshirt_size: custom_tshirt_size
+  #       dietary_requirements: custom_dietary_requirements
+  #     writable_fields: [tshirt_size, dietary_requirements]
+  #     # Frappe value -> our canonical value (blueprint/policy conditions use the canonical ones)
+  #     value_map:
+  #       employment_type:
+  #         Full-time: full_time
+  #         Part-time: part_time
+  #         Contract: contractor
+  #         Intern: intern
+  #   credentials_env:
+  #     api_key: FRAPPE_API_KEY
+  #     api_secret: FRAPPE_API_SECRET
   ticketing:
     enabled: false        # Jira adapter arrives in component 10
   email:

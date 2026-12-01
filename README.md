@@ -141,6 +141,7 @@ onboarding-agent/
 │       ├── interfaces/           #   HRProvider, TicketingProvider, LLMProvider, EmbeddingProvider, Email/Calendar
 │       ├── providers/            #   real implementations, one per external system
 │       │   ├── frappe_hr.py      #     Frappe HR (REST /api/resource/...)
+│       │   ├── yaml_hr.py        #     employees from a YAML file (demo / local development; writes in memory)
 │       │   ├── anthropic_llm.py  #     Claude
 │       │   └── ollama_embeddings.py #  Ollama embeddings (address from OLLAMA_URL)
 │       ├── not_connected.py      #   "I wanted to do X, but I don't have access to Y yet"
@@ -148,6 +149,7 @@ onboarding-agent/
 │       │   └── coercing_hr.py    #     custom fields → declared types, for every HR system
 │       └── registry.py           #   config → concrete adapters, wrappers applied
 ├── seed/policies/                # demo policies (Markdown) + policies.yaml manifest with audiences
+├── seed/employees.yaml           # demo employees for the YAML HR adapter (the demo's HR system)
 ├── docker-compose.yml            # local MongoDB (atlas-local, pinned); component 12 adds the rest
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
@@ -229,5 +231,5 @@ Later phases add `onboarding/` (the engine), `agent/`, `api/`, `mcp_servers/`, `
 ## Open questions for review
 
 1. ~~**Embeddings (needed for component 3).**~~ **Decided:** Ollama behind an `EmbeddingProvider` interface, default model `qwen3-embedding:4b` (configurable; `0.6b` for CPU-only servers). Chosen over `sentence-transformers` to avoid PyTorch, to keep the adapter a plain async HTTP adapter, and because the same service can later serve a self-hosted LLM.
-2. **Frappe HR hasn't been run live.** MongoDB vector search is now verified against `mongodb-atlas-local` (integration tests). The Frappe adapter is still only tested against mocked HTTP responses shaped like Frappe's documented `/api/resource` and `/api/method` APIs; the leave-balance method name (`hrms...get_leave_details`) in particular needs a live check.
+2. **Frappe HR hasn't been run live.** The demo uses the YAML HR adapter (`seed/employees.yaml`) until it is; the Frappe settings stay in `company.yaml`, commented out. MongoDB vector search is now verified against `mongodb-atlas-local` (integration tests). The Frappe adapter is still only tested against mocked HTTP responses shaped like Frappe's documented `/api/resource` and `/api/method` APIs; the leave-balance method name (`hrms...get_leave_details`) in particular needs a live check.
 3. ~~**HR sync for onboarding tasks** (component 4).~~ **Decided:** no mirroring into Frappe's "Employee Onboarding" doctype in v1; HR sees progress in our admin console, and `HRProvider` needs no new methods. Sync is one-way: a moved start date in the HR system recalculates due dates. Mirroring is logged in TODO.md as a future improvement.

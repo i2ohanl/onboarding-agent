@@ -1,0 +1,54 @@
+# Demo employees for the YAML HR adapter (connectors.hr.adapter: yaml in config/company.yaml).
+# Stands in for an HR system until Frappe is connected. Edit freely: the file is re-read on
+# every request, so a changed start_date shows up straight away. Changes the agent makes
+# (e.g. a t-shirt size) are kept in memory only and never written back here.
+#
+# Values must use the canonical spellings that blueprint and policy conditions use
+# (employment_type: full_time / part_time / contractor), and custom fields must be declared
+# in company.yaml.
+
+employees:
+  - id: HR-EMP-00001
+    name: Priya Shah
+    email: priya.shah@larkspur.example
+    role: Data Analyst
+    location: London
+    employment_type: full_time
+    start_date: 2027-01-04
+    manager_id: HR-EMP-00002
+    custom_fields:
+      dietary_requirements: vegetarian
+    leave_balances:
+      - {leave_type: Annual Leave, allocated: 25, taken: 0, pending_approval: 0, remaining: 25}
+
+  - id: HR-EMP-00002
+    name: Daniel Okafor
+    email: daniel.okafor@larkspur.example
+    role: Analytics Manager
+    location: London
+    employment_type: full_time
+    start_date: 2023-03-13
+    leave_balances:
+      - {leave_type: Annual Leave, allocated: 27, taken: 11, pending_approval: 2, remaining: 14}
+
+  - id: HR-EMP-00003
+    name: Sam Ortega
+    email: sam.ortega@larkspur.example
+    role: Data Engineer
+    location: Austin
+    employment_type: contractor
+    start_date: 2026-12-07
+    manager_id: HR-EMP-00002
+
+  - id: HR-EMP-00004
+    name: Marcus Lee
+    email: marcus.lee@larkspur.example
+    role: Software Engineer
+    location: Austin
+    employment_type: full_time
+    start_date: 2027-01-11
+    manager_id: HR-EMP-00002
+    custom_fields:
+      tshirt_size: L
+    leave_balances:
+      - {leave_type: PTO, allocated: 15, taken: 0, pending_approval: 0, remaining: 15}
