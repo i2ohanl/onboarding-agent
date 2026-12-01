@@ -20,7 +20,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 
 - **Warn when a blueprint task uses a disabled connector.**
   Found reviewing `not_connected.py`.
-  `laptop-setup` uses `ticketing`, which is off, so in the demo the agent will say the service desk isn't connected. Intended, but invisible to HR at config time.
+  E.g. a task that uses `ticketing` while it's switched off: the handoff becomes a "not connected" problem, which is invisible to HR at config time. (The demo now has the file-backed desk on, so it doesn't show there.)
   Option: a `check_config` warning (not an error).
 
 - **Blueprint `connector_action.params` aren't validated.**
@@ -73,7 +73,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   - two refreshes of the same plan at once (the web app and the agent loading it together) both see the handoff as ready and both create a ticket; only one is recorded, the other is orphaned in the service desk. More likely than the crash case.
   Accepted for the POC (decided building the onboarding service): the worst case is IT closing a duplicate.
   Options: save "handoff starting" before calling the service desk (the version check lets only one refresh claim it) and flag stuck ones to HR instead of retrying; a per-employee lock in the service (single app instance only); or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
-  Matters from: Jira adapter (component 10), when tickets are really created.
+  Matters from: Jira adapter (component 10), when tickets are really created. The demo desk (`file_ticketing.py`) already creates them, but a duplicate there only costs a demo `resolve`.
 
 - **Conversations grow without limit.**
   Found building conversation storage (component 5). Every turn sends the whole history, so long conversations cost more per message and slow down, and one MongoDB document is capped at 16 MB. Old context notes and tool results stay in it too.

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from onboarding_helpers import FakeHR, FakeTicketing, InMemoryPlanStore
 
-from onboarding_agent.adapters.not_connected import NotConnectedTicketing
+from onboarding_agent.adapters.providers.file_ticketing import FileTicketingProvider
 from onboarding_agent.adapters.providers.yaml_hr import YamlHRProvider
 from onboarding_agent.adapters.registry import build_hr, build_ticketing
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
@@ -125,7 +125,7 @@ def test_build_hr_and_ticketing_need_no_llm_key(monkeypatch):
     company = load_yaml_model(ROOT / "config" / "company.yaml", CompanyConfig)
     hr = build_hr(company, env={})  # no ANTHROPIC_API_KEY
     assert isinstance(hr, CoercingHRProvider) and isinstance(hr.inner, YamlHRProvider)
-    assert isinstance(build_ticketing(company, env={}), NotConnectedTicketing)
+    assert isinstance(build_ticketing(company, env={}), FileTicketingProvider)  # the demo desk
 
 
 def test_build_hr_reports_bad_settings(monkeypatch):

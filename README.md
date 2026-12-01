@@ -23,7 +23,7 @@ uv run python -m onboarding_agent.policies.cli search "How much holiday do I get
 uv run pytest -m integration                       # tests against local MongoDB/Ollama (localhost only)
 ```
 
-Onboarding (component 4) needs only MongoDB. The demo's HR system is `seed/employees.yaml`; ticketing is off, so the laptop ticket shows up as a problem for HR:
+Onboarding (component 4) needs only MongoDB. The demo's HR system is `seed/employees.yaml`, and its service desk is a JSON file (`var/demo-tickets.json`, gitignored): creating a plan opens the laptop ticket there, and you play IT with the demo desk CLI:
 
 ```bash
 uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001       # HR starts onboarding for Priya
@@ -32,6 +32,9 @@ uv run python -m onboarding_agent.onboarding.cli complete HR-EMP-00001 welcome-c
 uv run python -m onboarding_agent.onboarding.cli skip HR-EMP-00001 read-handbook --hr-id hr-anna
 uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001       # what happened, who did it
 uv run python -m onboarding_agent.onboarding.cli list                      # every plan
+
+uv run python -m onboarding_agent.demo_desk.cli list                       # open tickets (--all for resolved too)
+uv run python -m onboarding_agent.demo_desk.cli resolve DESK-1             # IT resolves it; the next `show` marks laptop-setup done
 ```
 
 Chat with an employee's agent (component 5) needs MongoDB, Ollama with the policies ingested, a plan created as above, and `ANTHROPIC_API_KEY` in `.env`:
@@ -181,6 +184,7 @@ onboarding-agent/
 │   │   ├── ingest.py             #   validate → parse → chunk → embed → store
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
+│   ├── demo_desk/cli.py          # play IT in demos: list / show / resolve tickets in the file-backed desk
 │   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
 │   ├── check_config.py           # CLI: validate config/ files
@@ -190,6 +194,7 @@ onboarding-agent/
 │       ├── providers/            #   real implementations, one per external system
 │       │   ├── frappe_hr.py      #     Frappe HR (REST /api/resource/...)
 │       │   ├── yaml_hr.py        #     employees from a YAML file (demo / local development; writes in memory)
+│       │   ├── file_ticketing.py #     service desk in a JSON file (demo; locked, atomic writes)
 │       │   ├── anthropic_llm.py  #     Claude
 │       │   └── ollama_embeddings.py #  Ollama embeddings (address from OLLAMA_URL)
 │       ├── not_connected.py      #   "I wanted to do X, but I don't have access to Y yet"

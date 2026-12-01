@@ -17,10 +17,10 @@ escalation:
 
 llm:
   provider: anthropic
-  model: claude-haiku-5-5   # cheap model for trying the CLI end to end; claude-opus-5-5 is the intended default
+  model: claude-haiku-5-5   # the demo runs on Haiku (cheap, fast); any Claude model id works here
   effort: medium
   max_tokens: 16000
-  refusal_fallback: false   # Haiku 5.5 has no server-side refusal fallback (set true again for Opus)
+  refusal_fallback: false   # Haiku 5.5 has no server-side refusal fallback; set true on Opus / Sonnet / Fable
   credentials_env:
     api_key: ANTHROPIC_API_KEY
 
@@ -64,7 +64,12 @@ connectors:
   #     api_key: FRAPPE_API_KEY
   #     api_secret: FRAPPE_API_SECRET
   ticketing:
-    enabled: false        # Jira adapter arrives in component 10
+    # Demo service desk: tickets go in a local JSON file; play IT with
+    # `uv run python -m onboarding_agent.demo_desk.cli`. Jira arrives in component 10.
+    enabled: true
+    adapter: file
+    settings:
+      path: var/demo-tickets.json
   email:
     enabled: false        # out of scope for v1 (stub)
   calendar:

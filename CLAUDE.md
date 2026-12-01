@@ -29,7 +29,7 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
   - reads return typed models (or `None` when not found) and raise `AdapterError` on integration failure, `NotConnectedError` when the connector is off;
   - writes return `ActionResult` (`completed` / `not_connected` / `failed`) with a short, speakable `message` in the agent's own voice (first person: "I couldn't…", never "the agent"); `failed` sets `retryable=True` only when trying again later could work (outage, rate limit).
 - The LLM interface is provider-neutral (`adapters/interfaces/llm.py`). Provider-specific data needed to replay a turn (e.g. Claude thinking blocks) travels opaquely in `ChatMessage.provider_raw`; nothing outside the adapter reads it.
-- Default LLM: Anthropic `claude-opus-5-5`, effort `medium`, server-side refusal fallback on (configurable in `config/company.yaml`).
+- LLM: the demo company runs on Anthropic `claude-haiku-5-5`, effort `medium`, refusal fallback off (Haiku has none), set in `config/company.yaml`. `LLMConfig`'s built-in default is still `claude-opus-5-5` for companies that don't set a model.
 - Tests: pytest + pytest-asyncio (`asyncio_mode = "auto"`), respx for HTTP mocks. **No live network calls in tests.** Every component ships with tests. Exception: tests marked `integration` may reach services on localhost only (MongoDB, Ollama); they're deselected by default and run with `uv run pytest -m integration`.
 - Keep modules small; one concept per file. Docstrings explain *why*, not *what*.
 - **`TODO.md`** holds deferred decisions: unplanned issues found while reviewing or building that we chose not to handle yet. Add to it as soon as one comes up, and move or remove items when they're decided or done. Never put planned build-plan work there.
@@ -40,4 +40,5 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - Component 4 (onboarding engine) — implemented, awaiting review. Demo HR is the YAML adapter (`seed/employees.yaml`); try it with `onboarding_agent.onboarding.cli`.
 - Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
 - Component 5 (agent core) — implemented, awaiting review. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 9.
+- Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — implemented, awaiting review. Laptop handoffs open real tickets; resolve them with `onboarding_agent.demo_desk.cli`. Part of making the demo's tasks more varied before component 6.
 - Next: component 6 (chat API).
