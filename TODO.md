@@ -59,6 +59,11 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Planned (README → Build plan, component 5): the agent judges relevance and searches again with rephrased wording.
   Still open: compare `qwen3-embedding:8b`; add keyword search alongside vectors for exact terms ("I-9", "P45"). Decide with the evaluation set (component 13).
 
+- **A crash can open a duplicate handoff ticket.**
+  Found planning component 4. Opening a `human_handles` handoff is two steps: create the ticket in the service desk, then save it in the plan. They can't share a transaction (the service desk is outside MongoDB), so a crash or MongoDB outage between them leaves a ticket the plan doesn't know about, and the next refresh opens a second one. Accepted for the POC: the window is tiny and the worst case is IT closing a duplicate.
+  Options: save "handoff starting" before calling the service desk and flag stuck ones to HR instead of retrying; or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
+  Matters from: Jira adapter (component 10), when tickets are really created.
+
 - **Changing filterable attributes rebuilds the search index.**
   Found building `policies/store.py`.
   `mongodb-atlas-local` rejects updating a vector index, so a config change that alters it (new filterable custom field, new vector size) drops and recreates it at startup; search is unavailable for a few seconds, and two instances starting at once could race. Fine for one instance; revisit for multiple app instances.
