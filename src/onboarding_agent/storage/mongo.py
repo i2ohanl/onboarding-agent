@@ -21,6 +21,7 @@ DB_ENV = "MONGODB_DB"
 # hostname, which isn't resolvable from the host; connect to the given address as-is.
 DEFAULT_URI = "mongodb://localhost:27017/?directConnection=true"
 DEFAULT_DB = "onboarding_agent"
+TRANSACTION_TIMEOUT_S = 30
 
 
 def connect(env: Mapping[str, str] | None = None) -> tuple[AsyncMongoClient[dict[str, Any]], AsyncDatabase[dict[str, Any]]]:

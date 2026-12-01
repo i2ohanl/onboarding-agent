@@ -24,13 +24,11 @@ from pymongo.operations import SearchIndexModel
 
 from onboarding_agent.models.policies.policy import PolicyChunk, PolicyDocument, PolicyHit
 from onboarding_agent.policies.audience import AUDIENCE_FIELD, filter_paths
+from onboarding_agent.storage.mongo import TRANSACTION_TIMEOUT_S
 
 POLICIES = "policies"
 CHUNKS = "policy_chunks"
 VECTOR_INDEX = "policy_chunks_vector"
-# with_transaction retries "transient" errors for up to 120s, and an unreachable server
-# counts as transient; without a limit an upload would hang for two minutes when MongoDB is down.
-TRANSACTION_TIMEOUT_S = 30
 
 
 class StoreError(Exception):
