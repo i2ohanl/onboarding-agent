@@ -7,6 +7,10 @@ test_integration_onboarding_store.py), so the fake can't drift from the real thi
 
 from __future__ import annotations
 
+from onboarding_agent.adapters.base import ActionResult, AdapterError
+from onboarding_agent.adapters.interfaces.hr import HRProvider
+from onboarding_agent.adapters.interfaces.ticketing import Ticket, TicketingProvider, TicketRequest
+from onboarding_agent.models.core.employee import Employee
 from onboarding_agent.models.core.events import DomainEvent
 from onboarding_agent.models.onboarding.plan import Plan
 from onboarding_agent.onboarding.store import (
@@ -48,3 +52,74 @@ class InMemoryPlanStore:
     async def list_events(self, employee_id: str) -> list[DomainEvent]:
         # sorted() is stable, so events sharing a timestamp keep the order they were saved in.
         return sorted((e for e in self.events if e.employee_id == employee_id), key=lambda e: e.at)
+
+
+class InterferingPlanStore(InMemoryPlanStore):
+    """Runs ``interfere`` just before the next save(s), to play another user saving in between.
+
+    ``interfere`` gets the store and can save its own change, so the caller's save then
+    hits a real version conflict.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.interfere = None
+        self.times = 0
+
+    async def save_plan(self, plan, expected_version, events):
+        if self.interfere is not None and self.times > 0:
+            self.times -= 1
+            await self.interfere(self)
+        await super().save_plan(plan, expected_version, events)
+
+
+class FakeHR(HRProvider):
+    """Employees in a dict; ``down = True`` makes every read fail like an outage."""
+
+    def __init__(self, *employees: Employee) -> None:
+        self.employees = {e.id: e for e in employees}
+        self.down = False
+        self.reads = 0
+
+    async def get_employee(self, employee_id):
+        self.reads += 1
+        if self.down:
+            raise AdapterError("HR system unreachable")
+        return self.employees.get(employee_id)
+
+    async def update_employee(self, employee_id, fields):
+        raise NotImplementedError
+
+    async def get_leave_balances(self, employee_id, as_of):
+        raise NotImplementedError
+
+
+class FakeTicketing(TicketingProvider):
+    """A service desk that records what it's asked for. Set ``create_result`` or
+    ``create_raises`` to make ticket creation fail; ``tickets`` holds what get_ticket returns."""
+
+    def __init__(self) -> None:
+        self.requests: list[TicketRequest] = []
+        self.tickets: dict[str, Ticket] = {}
+        self.create_result: ActionResult | None = None
+        self.create_raises: Exception | None = None
+        self.get_raises: Exception | None = None
+
+    async def create_ticket(self, request):
+        self.requests.append(request)
+        if self.create_raises is not None:
+            raise self.create_raises
+        if self.create_result is not None:
+            return self.create_result
+        ticket = Ticket(id=f"IT-{len(self.requests)}", summary=request.summary, status="Open",
+                        resolved=False, url=f"https://desk.example/IT-{len(self.requests)}")
+        self.tickets[ticket.id] = ticket
+        return ActionResult.completed(f"I've raised ticket {ticket.id}.", ticket=ticket.model_dump())
+
+    async def get_ticket(self, ticket_id):
+        if self.get_raises is not None:
+            raise self.get_raises
+        return self.tickets.get(ticket_id)
+
+    def resolve(self, ticket_id: str) -> None:
+        self.tickets[ticket_id] = self.tickets[ticket_id].model_copy(update={"status": "Done", "resolved": True})

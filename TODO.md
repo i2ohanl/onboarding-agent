@@ -67,9 +67,12 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Found building `onboarding/plan.py` (`ready_handoffs`). Once opening a ticket fails, the task keeps a `problem` and is never retried automatically, so a service desk that was only briefly down leaves the task for a person. Retrying on every refresh instead would pile up failure events while the service desk is switched off (as in the demo).
   Option: retry only failures the adapter marked `retryable`, with a back-off; or an HR "try again" button in the console.
 
-- **A crash can open a duplicate handoff ticket.**
-  Found planning component 4. Opening a `human_handles` handoff is two steps: create the ticket in the service desk, then save it in the plan. They can't share a transaction (the service desk is outside MongoDB), so a crash or MongoDB outage between them leaves a ticket the plan doesn't know about, and the next refresh opens a second one. Accepted for the POC: the window is tiny and the worst case is IT closing a duplicate.
-  Options: save "handoff starting" before calling the service desk and flag stuck ones to HR instead of retrying; or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
+- **Duplicate handoff tickets (crash, or two refreshes at once).**
+  Found planning component 4. Opening a `human_handles` handoff is two steps: create the ticket in the service desk, then save it in the plan. They can't share a transaction (the service desk is outside MongoDB), so:
+  - a crash or MongoDB outage between them leaves a ticket the plan doesn't know about, and the next refresh opens a second one;
+  - two refreshes of the same plan at once (the web app and the agent loading it together) both see the handoff as ready and both create a ticket; only one is recorded, the other is orphaned in the service desk. More likely than the crash case.
+  Accepted for the POC (decided building the onboarding service): the worst case is IT closing a duplicate.
+  Options: save "handoff starting" before calling the service desk (the version check lets only one refresh claim it) and flag stuck ones to HR instead of retrying; a per-employee lock in the service (single app instance only); or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
   Matters from: Jira adapter (component 10), when tickets are really created.
 
 - **Changing filterable attributes rebuilds the search index.**
