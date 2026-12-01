@@ -1,0 +1,40 @@
+# Local services for development. Component 12 adds the app, web client and Ollama.
+#
+#   docker compose up -d      # first run downloads the image (~2 GB)
+#   docker compose ps         # wait for "healthy": search is ready, not just started
+#   docker compose down       # stop; data stays in the volumes
+#   docker compose down -v    # stop AND delete all data
+#
+# Ollama is not here on purpose: on a Mac, Docker can't use the GPU, so in
+# development Ollama runs natively (http://localhost:11434).
+
+name: onboarding-agent
+
+services:
+  mongodb:
+    # MongoDB plus mongot, the search process behind $vectorSearch.
+    # Pinned to an exact build: the plain "8.0.38" tag is re-pushed when
+    # MongoDB rebuilds the image, which could change search behaviour silently.
+    image: mongodb/mongodb-atlas-local:8.0.38-20261124T121746Z
+    ports:
+      # Localhost only: the database has no auth in development, so it must
+      # not be reachable from the network.
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+      - mongot-data:/data/mongot   # search indexes; not declared by the image, so easy to lose
+    healthcheck:
+      # The image's own check (covers mongot too), polled more often than its
+      # 30s default so `docker compose up --wait` returns sooner.
+      test: ["CMD", "/usr/local/bin/runner", "healthcheck"]
+      interval: 10s
+      timeout: 30s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mongodb-data:
+  mongodb-config:
+  mongot-data:

@@ -83,6 +83,19 @@ flowchart LR
 
 **How a request flows:** the client opens an SSE stream → the agent core assembles the system prompt from layered sources → calls the `LLMProvider` → when the model asks for a tool, the core runs it through an MCP tool server. Read tools run immediately; write tools first emit a `confirmation_request` event and wait for the user's accept/reject. Tools talk only to adapter interfaces, so swapping Frappe for another HR system means writing one new adapter.
 
+## Stack
+
+| Piece | Used for |
+|---|---|
+| Python 3.12, managed with uv | Everything we write. Dependencies are in `pyproject.toml` |
+| Pydantic v2, PyYAML | Domain and config models; company config files |
+| httpx | HTTP adapters (Frappe HR, Ollama) |
+| Anthropic API (`anthropic`) | Default `LLMProvider` |
+| MongoDB (`pymongo`; `mongodb-atlas-local` for vector search) | Org-owned and user-owned collections, policy vectors |
+| Ollama | Local embeddings for policy search (`qwen3-embedding`). Runs natively on a Mac in development so it can use the GPU |
+| pypdf, python-docx | Reading uploaded PDF and DOCX policies |
+| pytest, pytest-asyncio, respx | Tests (no live network calls) |
+
 ## Repo structure
 
 ```
@@ -158,6 +171,6 @@ Later phases add `ingestion/`, `engine/`, `agent/`, `api/`, `mcp_servers/`, `web
 
 ## Open questions for review
 
-1. **Embeddings (needed for component 3).** Anthropic has no embeddings endpoint, so we need a separate `EmbeddingProvider`. Options: (a) Voyage AI API (new dependency, data leaves the company like the LLM call does), (b) a local model via `sentence-transformers` (heavier dependency, fully on-prem), (c) Ollama embeddings (extra Compose service). I'd suggest (b) for the "data stays inside" story.
+1. ~~**Embeddings (needed for component 3).**~~ **Decided:** Ollama behind an `EmbeddingProvider` interface, default model `qwen3-embedding:4b` (configurable; `0.6b` for CPU-only servers). Chosen over `sentence-transformers` to avoid PyTorch, to keep the adapter a plain async HTTP adapter, and because the same service can later serve a self-hosted LLM.
 2. **Docker isn't installed on this machine**, so the `mongodb-atlas-local` vector-search check and the Frappe HR adapter against a live instance are not verified yet. The Frappe adapter is tested against mocked HTTP responses shaped like Frappe's documented `/api/resource` and `/api/method` APIs; the leave-balance method name (`hrms...get_leave_details`) in particular needs a live check.
 3. **HR sync for onboarding tasks** (component 4) — Frappe's "Employee Onboarding" doctype has its own activity list. Do we mirror our plan into it (HR sees progress in Frappe) or keep progress only in our admin console? This decides the extra `HRProvider` methods.
