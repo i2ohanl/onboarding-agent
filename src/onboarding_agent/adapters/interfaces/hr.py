@@ -31,5 +31,14 @@ class HRProvider(ABC):
     @abstractmethod
     async def get_leave_balances(self, employee_id: str, as_of: date) -> list[LeaveBalance]: ...
 
+    @property
+    def writable_fields(self) -> tuple[str, ...]:
+        """The fields ``update_employee`` accepts (the adapter's allowlist).
+
+        The agent offers only these to the model, so it never proposes a change
+        the adapter would refuse. Empty (the default) means nothing is writable.
+        """
+        return ()
+
     async def aclose(self) -> None:
         """Release network resources."""

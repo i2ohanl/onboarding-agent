@@ -61,6 +61,10 @@ class CoercingHRProvider(HRProvider):
     async def get_leave_balances(self, employee_id: str, as_of: date) -> list[LeaveBalance]:
         return await self.inner.get_leave_balances(employee_id, as_of)
 
+    @property
+    def writable_fields(self) -> tuple[str, ...]:
+        return self.inner.writable_fields
+
     async def aclose(self) -> None:
         await self.inner.aclose()
 

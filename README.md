@@ -2,7 +2,7 @@
 
 A personal AI agent that a company runs on its own infrastructure. Every employee gets their own agent; in v1 it onboards new hires and answers HR questions with cited policies.
 
-> Status: components 1–3 (models, adapters, policy ingestion and search) are done; component 4 (onboarding engine) is implemented and awaiting review; component 5 (agent core) is in progress. Everything else below is the plan.
+> Status: components 1–3 (models, adapters, policy ingestion and search) are done; components 4 (onboarding engine) and 5 (agent core) are implemented and awaiting review. Everything else below is the plan.
 
 ## Quick start
 
@@ -34,6 +34,15 @@ uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001       # wha
 uv run python -m onboarding_agent.onboarding.cli list                      # every plan
 ```
 
+Chat with an employee's agent (component 5) needs MongoDB, Ollama with the policies ingested, a plan created as above, and `ANTHROPIC_API_KEY` in `.env`:
+
+```bash
+uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001         # resumes Priya's latest conversation
+uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new   # starts a new one
+```
+
+Try: "How much holiday do I get?" (a cited answer), "What's on my plan?", "I've met you now, tick that off", "I'm a medium and vegetarian" (a confirmation: answer `y` or `n`), "Does the company pay for my gym?" (no policy: offers to escalate; email is off, so you get the People Team's contact details).
+
 ## Architecture
 
 ```mermaid
@@ -53,7 +62,7 @@ flowchart LR
     subgraph Core["Agent core"]
         LOOP["Tool-calling loop"]
         PROMPT["Prompt assembly<br/>safety → company rules → persona<br/>→ onboarding state → user memory"]
-        TOOLS["MCP tool servers<br/>(standard tool names)"]
+        TOOLS["Tools (in-process)<br/>name · schema · read/write"]
     end
 
     subgraph Domain
@@ -102,7 +111,7 @@ flowchart LR
     classDef future stroke-dasharray: 5 5;
 ```
 
-**How a request flows:** the client opens an SSE stream → the agent core assembles the system prompt from layered sources → calls the `LLMProvider` → when the model asks for a tool, the core runs it through an MCP tool server. Read tools run immediately; write tools first emit a `confirmation_request` event and wait for the user's accept/reject. Tools talk only to adapter interfaces, so swapping Frappe for another HR system means writing one new adapter.
+**How a request flows:** the client opens an SSE stream → the agent core assembles the system prompt from layered sources → calls the `LLMProvider` → when the model asks for a tool, the core runs the matching in-process tool. Read tools run immediately; write tools first emit a `confirmation_request` event and wait for the user's accept/reject. Tools talk only to adapter interfaces, so swapping Frappe for another HR system means writing one new adapter.
 
 ## Stack
 
@@ -136,13 +145,27 @@ onboarding-agent/
 │   │   ├── company/company.py    #   CompanyConfig, LLM + connector config
 │   │   ├── onboarding/           #   blueprint.py: blueprint + graph & deadline validation;
 │   │   │                         #   plan.py: an employee's plan (tasks, status, handoff, problem)
-│   │   ├── agent/                #   events.py: typed events a turn produces; action_log.py: org-owned log of writes
+│   │   ├── agent/                #   events.py: typed events a turn produces; action_log.py: org-owned log of writes;
+│   │   │                         #   conversation.py: history + pending confirmation (user-owned); citations.py: [P1] refs
 │   │   ├── policies/policy.py    #   PolicyDocument (re-upload replaces; no versions in v1)
 │   │   ├── persona/              #   persona.py: Persona, limits, overrides; memory.py: user memory (user-owned)
 │   │   └── progression/progression.py # XP rules and levels (config)
-│   ├── agent/                    # [5] agent core (in progress)
+│   ├── agent/                    # [5] agent core
 │   │   ├── platform_rules.py     #   first prompt layer: accuracy, citations, privacy, speakable text
-│   │   └── prompt.py             #   system prompt layers (stable) + per-turn context note (changing)
+│   │   ├── prompt.py             #   system prompt layers (stable) + per-turn context note (changing)
+│   │   ├── agent.py              #   the tool loop: send() / answer() -> stream of typed events
+│   │   ├── citation_filter.py    #   streamed text -> speakable text + citation events
+│   │   ├── conversation_store.py #   MongoDB, user-owned: conversations (reads always per employee)
+│   │   ├── action_log_store.py   #   MongoDB, org-owned: the action log
+│   │   ├── wiring.py             #   config -> a ready agent (shared by the CLI and, later, the chat API)
+│   │   ├── cli.py                #   terminal chat: the first client of the event stream
+│   │   └── tools/                #   what the model can call; the employee always comes from the session
+│   │       ├── base.py           #     DirectTool (runs at once) / ConfirmedTool (propose, then execute)
+│   │       ├── policies.py       #     search_policies
+│   │       ├── plan.py           #     get_my_plan, complete_task
+│   │       ├── hr.py             #     get_leave_balance, update_my_details (schema built from config)
+│   │       ├── escalate.py       #     escalate (email, with HR's manual-contact fallback)
+│   │       └── catalog.py        #     the tools offered, built from config
 │   ├── onboarding/               # [4] onboarding engine
 │   │   ├── plan.py               #   pure logic: build a plan, blocked, complete/skip, handoffs, reschedule
 │   │   ├── due.py                #   due status (upcoming / due today / overdue) in the company timezone
@@ -179,7 +202,7 @@ onboarding-agent/
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
-Later phases add `api/`, `mcp_servers/`, `web/` and `eval/`.
+Later phases add `api/`, `web/` and `eval/`.
 
 ## Key design decisions (components 1–2)
 
@@ -196,7 +219,7 @@ Later phases add `api/`, `mcp_servers/`, `web/` and `eval/`.
 | **Reads return models / raise; writes return `ActionResult`** | A failed or not-connected write is something the agent should *explain* to the user ("I couldn't update your address because…"), so it's data. A failed read is usually a bug or outage, so it's an exception. |
 | **Field mapping lives in Frappe adapter settings**, not code | Every Frappe install names things differently (`branch` vs a custom `location` field). HR can remap in config; the agent only sees canonical `Employee` fields. |
 | **Writable HR fields are an allowlist** (`writable_fields`) | The agent can update a t-shirt size, never a salary, unless HR explicitly allows it. |
-| **LLM interface = one streamed model turn**, the loop lives in the agent core | The confirmation gate, logging and MCP tool dispatch are ours, provider-independent. The adapter only translates messages and streams `TextDelta` → `ToolCallRequested` → `TurnComplete`. |
+| **LLM interface = one streamed model turn**, the loop lives in the agent core | The confirmation gate, logging and tool dispatch are ours, provider-independent. The adapter only translates messages and streams `TextDelta` → `ToolCallRequested` → `TurnComplete`. |
 | **`ChatMessage.provider_raw`** | Claude returns thinking blocks that must be sent back unchanged on the next request. The neutral message keeps the provider's raw content opaquely so replay is exact without leaking Anthropic types into the agent. |
 | **Layered system prompt as `SystemSegment`s with a `cacheable` flag** | Stable layers (safety, company rules, persona) come first and get prompt-cached; volatile layers (onboarding state, memory) come after. |
 | **Claude defaults**: `claude-opus-5-5`, effort `medium`, server-side refusal fallback on | Effort is the cost/quality knob (medium suits HR chat). Fallback means a rare safety-classifier decline is retried on another model instead of failing; turn off with `llm.refusal_fallback: false`. Tool-input streaming is left off: our tool inputs are tiny and we only act on complete, server-validated inputs. |
@@ -236,7 +259,7 @@ Later phases add `api/`, `mcp_servers/`, `web/` and `eval/`.
 | **`get_plan` refreshes first:** moved start date, resolved tickets, handoffs not yet opened. If HR or ticketing is down, the refresh is skipped with a warning and the stored plan is returned | No scheduler needed, and no caller can forget to refresh. An outage never hides a plan, it only leaves it slightly behind. Creating a plan still fails loudly without HR. |
 | **Duplicate ticket after a crash: accepted for the POC** | The ticket and the plan can't share a transaction. The window is tiny and the worst case is IT closing a duplicate. Fixes logged in TODO.md. |
 
-## Key design decisions (component 5: agent core, in progress)
+## Key design decisions (component 5: agent core)
 
 | Decision | Why |
 |---|---|
@@ -246,6 +269,17 @@ Later phases add `api/`, `mcp_servers/`, `web/` and `eval/`.
 | **Action log: org-owned, writes only, field names but no values, no conversation text** | HR can audit what the agent changed and that the employee agreed (declined proposals are logged too), without learning what the employee asks about. Values stay in the HR system under its own access control. |
 | **Escalation is an email, sent only after the employee confirms; if it can't be sent, the agent gives HR's `escalation.manual_contact` text** | Sending a question to HR shares it outside the conversation, so the employee approves the exact email. Email is a stub in v1, so for now the fallback always applies; HR edits it in config, and a default is built from the contact's name and email. |
 | **System prompt = platform rules → company rules → persona, nothing that changes mid-conversation; today's date and plan progress go in a per-turn context note** | Persona last, so it can't override rules (principle 6). Caching matches an identical start, so a changing line in the system prompt would miss the cache on every call. Only the platform and company layers are marked cacheable, so all employees share that cache entry. |
+| **Tools run in-process, not through MCP servers** (each tool: name, JSON input schema, Pydantic input model, read/write flag) | MCP would add a dependency, extra processes and a harder problem: getting the signed-in employee's id to a separate server without the model being able to influence it. Nothing outside the app calls our tools in v1. The shapes match MCP's, so a thin MCP layer can expose them later without a rewrite (TODO.md). |
+| **Two kinds of tool: direct (runs at once) and confirmed (`propose` describes the change, `execute` runs it after the employee accepts and checks everything again)** | The employee may answer much later; by then HR may have finished the task. `propose` never changes anything, so a declined or abandoned confirmation leaves no trace except its action-log entry. |
+| **One tool per connector action, with an optional task link: `update_my_details(values, task_id?)`** | Its input schema is built from config (only the HR adapter's `writable_fields`, typed from the company's custom fields, e.g. T-shirt size XS–XXL), so the model knows exactly what it can set and a new writable field needs no code. With `task_id` it also finishes that `agent_does` task, only after HR accepted the change and only if every field the task asks for was given. A generic `do_task` couldn't tell the model which values a task needs. `HRProvider` gained a `writable_fields` property for this. |
+| **`complete_task` needs no confirmation** | It records the employee's own "I've done it", is announced straight away, and only covers tasks the employee may tick off; the plan logic refuses the rest. A confirmation on every "done" would slow down the main onboarding flow. |
+| **`search_policies` shows passages and references, never scores; an outage is an error, not "no results"** | Scores don't separate relevant from irrelevant (component 3), so the model must judge the text. "I couldn't search" and "no policy covers this" lead to different answers. |
+| **The per-turn context note is the first part of the employee's message, stored in the history as sent** | Our `ChatMessage` has no system role, and storing exactly what was sent keeps every call's start identical (caching). Old notes stay in the history; the newest one wins ("it replaces any earlier version"). The transcript shown to the employee leaves them out. |
+| **A failed or cut-off answer is left out of the history; the next message joins the unanswered one** | The model mustn't build on half an answer. Joining keeps user and assistant turns alternating, which providers expect. Tool calls that already ran stay in the history with their results, so nothing is done twice. |
+| **One confirmation per model turn; every tool result of that turn waits and goes back together** | The model must get all results of a turn in one message. A second write in the same turn gets "one change at a time", so the employee is never asked two things at once. |
+| **No answer without the employee's HR record** (HR down → "try again shortly") | Policy search filters by the employee's attributes and every tool acts on their record; guessing would risk showing policies meant for someone else. |
+| **At most 8 model calls per turn** | A confused model can't loop (and spend) forever; the employee is asked to split the question. |
+| **Conversations: one MongoDB document each, version-checked; every read takes the employee id** | Privacy is enforced by the data layer: there's no method that reads another employee's conversations. The version check stops two tabs overwriting each other. |
 | **Employee-written text (personality notes, a renamed agent's name) is quoted as a JSON string** | Escaped quotes and newlines mean it can't break out and pose as a rule. |
 
 ## Build plan
@@ -254,7 +288,7 @@ Later phases add `api/`, `mcp_servers/`, `web/` and `eval/`.
 2. ✅ Adapter layer (HR/Ticketing/LLM interfaces, Frappe HR, Anthropic, email/calendar/ticketing stubs)
 3. ✅ Policy ingestion and search (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
 4. ✅ Onboarding engine (plan instantiation, state, HR sync, due status, domain events; reminders deferred, see TODO.md)
-5. Agent core (tool loop, prompt assembly, confirmations, action log), built in units: (1) ✅ events, action-log model, prompt assembly; (2) tools; (3) tool loop; (4) confirmations; (5) conversation storage; (6) CLI chat
+5. ✅ Agent core (tool loop, prompt assembly, confirmations, action log, conversation storage, CLI chat)
    - Policy answers: the agent judges whether the retrieved passages actually answer the question (no score cut-off: relevant and irrelevant passages score in the same range). If they look weak, it searches again with rephrased wording ("holiday" → "paid leave / time off") before saying "I don't know" and escalating. Found in component 3: the same question ranked the right passage 1st or 4th depending on wording.
 6. Chat API (SSE typed events)
 7. Employee web app (PWA)

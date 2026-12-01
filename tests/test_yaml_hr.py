@@ -164,3 +164,9 @@ def test_ticket_must_say_whether_it_is_resolved():
     with pytest.raises(ValidationError, match="resolved"):
         Ticket(id="IT-482", summary="New starter laptop", status="Done")
     assert Ticket(id="IT-482", summary="New starter laptop", status="Done", resolved=True).resolved
+
+
+def test_writable_fields_come_from_the_settings(tmp_path):
+    """The agent builds update_my_details from this, so it must match what update_employee accepts."""
+    assert _provider(tmp_path, writable=("tshirt_size",)).writable_fields == ("tshirt_size",)
+    assert _provider(tmp_path, writable=()).writable_fields == ()

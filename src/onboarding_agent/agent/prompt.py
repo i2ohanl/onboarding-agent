@@ -24,6 +24,7 @@ from datetime import date
 
 from onboarding_agent.adapters.interfaces.llm import SystemSegment
 from onboarding_agent.agent.platform_rules import PLATFORM_RULES
+from onboarding_agent.models.agent.conversation import CONTEXT_HEADER
 from onboarding_agent.models.company.company import CompanyConfig
 from onboarding_agent.models.core.employee import Employee
 from onboarding_agent.models.persona.persona import EffectivePersona
@@ -76,14 +77,21 @@ def _quoted(user_text: str) -> str:
 
 # ---- per-turn context -------------------------------------------------------
 
-def turn_context(employee: Employee, plan: PlanView | None, today: date) -> str:
-    """Current facts the agent needs this turn. Speakable values only: titles and dates, no ids."""
+def turn_context(employee: Employee, plan: PlanView | None, today: date, *, plan_unavailable: bool = False) -> str:
+    """Current facts the agent needs this turn. Speakable values only: titles and dates, no ids.
+
+    ``plan_unavailable``: the plan couldn't be loaded (an outage), which must not read as
+    "no plan has been set up".
+    """
     lines = [
-        "Current information (from the system, not the employee; it replaces any earlier version):",
+        f"{CONTEXT_HEADER}; it replaces any earlier version):",
         f"- Today is {spoken_date(today)}.",
         f"- The employee: {_profile(employee, today)}.",
     ]
-    lines += _plan_lines(plan)
+    if plan_unavailable:
+        lines.append("- Their onboarding plan couldn't be loaded just now.")
+    else:
+        lines += _plan_lines(plan)
     return "\n".join(lines)
 
 

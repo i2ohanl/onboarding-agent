@@ -178,6 +178,10 @@ class FrappeHRProvider(HRProvider):
 
     # -- writes --------------------------------------------------------------
 
+    @property
+    def writable_fields(self) -> tuple[str, ...]:
+        return tuple(self.settings.writable_fields)
+
     async def update_employee(self, employee_id: str, fields: dict[str, Any]) -> ActionResult:
         if not fields:
             return ActionResult.failed("There was nothing to update.")

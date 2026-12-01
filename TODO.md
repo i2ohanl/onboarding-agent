@@ -75,6 +75,14 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Options: save "handoff starting" before calling the service desk (the version check lets only one refresh claim it) and flag stuck ones to HR instead of retrying; a per-employee lock in the service (single app instance only); or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
   Matters from: Jira adapter (component 10), when tickets are really created.
 
+- **Conversations grow without limit.**
+  Found building conversation storage (component 5). Every turn sends the whole history, so long conversations cost more per message and slow down, and one MongoDB document is capped at 16 MB. Old context notes and tool results stay in it too.
+  Options: start a new conversation after N turns or a day of silence (the CLI already has `--new`); or compact old turns into a summary. Matters from: the employee web app, where one conversation may run for weeks.
+
+- **A turn whose save conflicts has already done its work.**
+  Found building the CLI (component 5). Tools run during the turn, the conversation is saved after it. If another turn (a second tab) saved first, this turn's messages are dropped, though its actions happened (the action log and plan events still record them). The CLI reloads the latest version and says so.
+  Option: a per-conversation lock in the chat API (single instance), or refuse a second turn while one is running. Matters from: chat API.
+
 - **Changing filterable attributes rebuilds the search index.**
   Found building `policies/store.py`.
   `mongodb-atlas-local` rejects updating a vector index, so a config change that alters it (new filterable custom field, new vector size) drops and recreates it at startup; search is unavailable for a few seconds, and two instances starting at once could race. Fine for one instance; revisit for multiple app instances.
@@ -125,8 +133,9 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 - **Only stable layers in the system prompt; changing state goes in the messages.**
   Found reviewing `anthropic_llm.py` (caching). Requests are sent as tools → system → messages, and the cache only matches an identical start. A system layer that changes mid-conversation (plan progress "3 of 11 done", today's date, task status) makes the whole conversation history miss the cache on every call.
   Rule: system segments in order platform rules → company rules → persona, with nothing that changes during a conversation; changing state goes after the history. Done in `agent/prompt.py` (`system_prompt` takes no date or plan; `turn_context` carries them).
-  Still to do: decide how the context note travels with the employee's message (our `ChatMessage` has no `system` role) and how it's kept out of the conversation shown to the user (tool loop / conversation storage). And once real prompts exist: caching silently does nothing if the cached part is under the model's minimum size, so confirm `cache_read_input_tokens` is above 0.
-  Implement in: agent core (tool loop).
+  Done: the context note travels as the first part of the employee's message (README → component 5 decisions).
+  Still to check once real prompts run: caching silently does nothing if the cached part is under the model's minimum size, so confirm `cache_read_input_tokens` is above 0 (the agent logs usage at debug level).
+  Implement in: first live runs.
 
 ## Good to haves (not needed for the POC)
 
@@ -155,6 +164,12 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 - **Deadline reminders.**
   Decided planning component 4: not needed for the MVP. The engine works out each task's due status (upcoming / due today / overdue) from today's date whenever the plan is loaded, so the agent can answer "what's due?", but nobody is reminded proactively.
   Future improvement: the agent raises due-soon and overdue tasks when a chat opens, and the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); a "due soon" status with its window as a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
+
+- **MCP.**
+  Decided planning component 5: tools run in-process in v1 (README → component 5 decisions). Two later uses:
+  - expose our tools through a thin MCP server so other MCP clients (another internal agent) can use them. The employee id must come from the connection's authentication, never from tool input;
+  - an MCP client in the core, so a company can plug in MCP servers it already runs (IT assets, wiki). Their read/write hints can't be trusted, so the company would mark which tools need confirmation in config.
+  Needs the `mcp` package (dependency approval).
 
 - **Escalation routing by topic.**
   Found reviewing `company.py`. There's one `escalation` contact for everything, so a laptop question and a payroll question both go to the People Team. Routing by topic (IT → IT Service Desk, pay → Payroll) would be a natural next step.

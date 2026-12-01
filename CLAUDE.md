@@ -39,4 +39,5 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - Component 3 (policy ingestion + search) — done and reviewed. Embeddings: Ollama `qwen3-embedding:4b` (native on the dev Mac for GPU); MongoDB `mongodb-atlas-local` via `docker-compose.yml`.
 - Component 4 (onboarding engine) — implemented, awaiting review. Demo HR is the YAML adapter (`seed/employees.yaml`); try it with `onboarding_agent.onboarding.cli`.
 - Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
-- Component 5 (agent core) — in progress, built in units (README → Build plan). Unit 1 (events, action-log model, prompt assembly) done, awaiting review.
+- Component 5 (agent core) — implemented, awaiting review. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 9.
+- Next: component 6 (chat API).

@@ -154,3 +154,13 @@ async def test_valid_writes_pass_through_converted():
     )
     assert result.ok
     assert inner.writes == [{"desk_number": 12, "has_parking": True, "tshirt_size": "M", "email": "p@x.example"}]
+
+
+def test_writable_fields_pass_through_the_wrapper():
+    assert _hr().writable_fields == ("tshirt_size",)
+
+
+def test_nothing_is_writable_when_hr_is_not_connected():
+    from onboarding_agent.adapters.not_connected import NotConnectedHR
+
+    assert NotConnectedHR().writable_fields == ()
