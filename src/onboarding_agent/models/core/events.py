@@ -32,11 +32,9 @@ class EventType(StrEnum):
     PLAN_RESCHEDULED = "plan_rescheduled"  # the start date moved in the HR system
     ONBOARDING_COMPLETED = "onboarding_completed"  # every task is done or skipped
     # About one task
-    TASK_STARTED = "task_started"
     TASK_HANDED_OFF = "task_handed_off"  # a handoff (e.g. a ticket) was opened for a human_handles task
     TASK_HANDOFF_FAILED = "task_handoff_failed"
     TASK_COMPLETED = "task_completed"
-    TASK_FAILED = "task_failed"
     TASK_SKIPPED = "task_skipped"
 
 
