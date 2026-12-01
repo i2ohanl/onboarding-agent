@@ -29,10 +29,12 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
   - writes return `ActionResult` (`completed` / `not_connected` / `failed`) with a short, speakable `message` in the agent's own voice (first person: "I couldn't…", never "the agent"); `failed` sets `retryable=True` only when trying again later could work (outage, rate limit).
 - The LLM interface is provider-neutral (`adapters/interfaces/llm.py`). Provider-specific data needed to replay a turn (e.g. Claude thinking blocks) travels opaquely in `ChatMessage.provider_raw`; nothing outside the adapter reads it.
 - Default LLM: Anthropic `claude-opus-5-5`, effort `medium`, server-side refusal fallback on (configurable in `config/company.yaml`).
-- Tests: pytest + pytest-asyncio (`asyncio_mode = "auto"`), respx for HTTP mocks. **No live network calls in tests.** Every component ships with tests.
+- Tests: pytest + pytest-asyncio (`asyncio_mode = "auto"`), respx for HTTP mocks. **No live network calls in tests.** Every component ships with tests. Exception: tests marked `integration` may reach services on localhost only (MongoDB, Ollama); they're deselected by default and run with `uv run pytest -m integration`.
 - Keep modules small; one concept per file. Docstrings explain *why*, not *what*.
 - **`TODO.md`** holds deferred decisions: unplanned issues found while reviewing or building that we chose not to handle yet. Add to it as soon as one comes up, and move or remove items when they're decided or done. Never put planned build-plan work there.
 
 ## Status
-- Phase 1 (components 1–2: models + adapters) — implemented, awaiting review.
-- Next: component 3 (policy ingestion) — needs an embedding-provider decision first (see README → Open questions).
+- Components 1–2 (models + adapters) — done and reviewed.
+- Component 3 (policy ingestion + search) — implemented, awaiting review. Embeddings: Ollama `qwen3-embedding:4b` (native on the dev Mac for GPU); MongoDB `mongodb-atlas-local` via `docker-compose.yml`.
+- Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
+- Next: component 4 (onboarding engine).

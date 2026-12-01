@@ -2,15 +2,25 @@
 
 A personal AI agent that a company runs on its own infrastructure. Every employee gets their own agent; in v1 it onboards new hires and answers HR questions with cited policies.
 
-> Status: **Phase 1** — core models (component 1) and the adapter layer (component 2) are implemented with tests. Everything else below is the plan.
+> Status: components 1–2 (models, adapters) are done; component 3 (policy ingestion and search) is implemented and awaiting review. Everything else below is the plan.
 
-## Quick start (Phase 1)
+## Quick start
 
 ```bash
 cp .env.example .env   # fill in keys (only needed from component 5 on)
 uv sync
-uv run pytest
-uv run python -m onboarding_agent.check_config   # validate config/company.yaml + config/blueprint.yaml
+uv run pytest                                      # unit tests, fully offline
+uv run python -m onboarding_agent.check_config     # validate config/company.yaml + config/blueprint.yaml
+```
+
+Policy search (component 3) also needs MongoDB and Ollama running locally:
+
+```bash
+docker compose up -d --wait                        # MongoDB with vector search (first run downloads ~2 GB)
+brew install ollama && ollama pull qwen3-embedding:4b   # native on a Mac, so it can use the GPU
+uv run python -m onboarding_agent.policies.cli ingest seed/policies/policies.yaml
+uv run python -m onboarding_agent.policies.cli search "How much holiday do I get?" --attr location=London --attr employment_type=full_time
+uv run pytest -m integration                       # tests against local MongoDB/Ollama (localhost only)
 ```
 
 ## Architecture
@@ -115,24 +125,36 @@ onboarding-agent/
 │   │   ├── memory.py             #   User memory (user-owned)
 │   │   ├── progression.py        #   XP rules and levels (config)
 │   │   └── company.py            #   CompanyConfig, LLM + connector config
+│   ├── policies/                 # [3] policy ingestion and search
+│   │   ├── parsing.py            #   PDF/DOCX/Markdown → sections (heading path + text, or page)
+│   │   ├── chunking.py           #   sections → passages within a length cap, never across sections
+│   │   ├── audience.py           #   applies_to → stored audience (None = everyone) + search filter
+│   │   ├── store.py              #   MongoDB: documents, chunks, vector index, atomic replace
+│   │   ├── ingest.py             #   validate → parse → chunk → embed → store
+│   │   ├── search.py             #   search_policies(question, employee) → cited passages
+│   │   └── cli.py                #   ingest / search / list / delete from the command line
+│   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
 │   ├── check_config.py           # CLI: validate config/ files
 │   └── adapters/                 # [2] adapter layer
 │       ├── base.py               #   ActionResult, AdapterError, NotConnectedError
-│       ├── interfaces/           #   HRProvider, TicketingProvider, LLMProvider, Email/Calendar
+│       ├── interfaces/           #   HRProvider, TicketingProvider, LLMProvider, EmbeddingProvider, Email/Calendar
 │       ├── providers/            #   real implementations, one per external system
 │       │   ├── frappe_hr.py      #     Frappe HR (REST /api/resource/...)
-│       │   └── anthropic_llm.py  #     Claude
+│       │   ├── anthropic_llm.py  #     Claude
+│       │   └── ollama_embeddings.py #  Ollama embeddings (address from OLLAMA_URL)
 │       ├── not_connected.py      #   "I wanted to do X, but I don't have access to Y yet"
 │       ├── wrappers/             #   same interface, adds behaviour on top of any adapter
 │       │   └── coercing_hr.py    #     custom fields → declared types, for every HR system
 │       └── registry.py           #   config → concrete adapters, wrappers applied
-└── tests/
+├── seed/policies/                # demo policies (Markdown) + policies.yaml manifest with audiences
+├── docker-compose.yml            # local MongoDB (atlas-local, pinned); component 12 adds the rest
+└── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
-Later phases add `ingestion/`, `engine/`, `agent/`, `api/`, `mcp_servers/`, `web/`, `seed/`, `eval/` and `docker-compose.yml`.
+Later phases add `engine/`, `agent/`, `api/`, `mcp_servers/`, `web/` and `eval/`.
 
-## Key design decisions (Phase 1)
+## Key design decisions (components 1–2)
 
 | Decision | Why |
 |---|---|
@@ -153,11 +175,27 @@ Later phases add `ingestion/`, `engine/`, `agent/`, `api/`, `mcp_servers/`, `web
 | **Claude defaults**: `claude-opus-5-5`, effort `medium`, server-side refusal fallback on | Effort is the cost/quality knob (medium suits HR chat). Fallback means a rare safety-classifier decline is retried on another model instead of failing; turn off with `llm.refusal_fallback: false`. Tool-input streaming is left off: our tool inputs are tiny and we only act on complete, server-validated inputs. |
 | **Chat transport: SSE** (+ REST POST for confirmations) | Chat is server→client streaming; SSE is plain HTTP, proxy-friendly, auto-reconnects, and trivial for a future voice client. WebSockets' bidirectionality isn't needed because confirmations are discrete REST calls. |
 
+## Key design decisions (component 3: policy ingestion and search)
+
+| Decision | Why |
+|---|---|
+| **Embeddings via Ollama behind `EmbeddingProvider`**, `qwen3-embedding:4b`, 1024-length vectors | Runs on the company's hardware (principle 2) without PyTorch in our app; a plain async HTTP adapter like Frappe's; the same service can later host a self-hosted LLM. The model is config, so a CPU-only company can use `0.6b`. |
+| **Separate `embed_documents` / `embed_query`**, prefixes in config | Many embedding models need queries and passages marked differently; that's the adapter's business, so callers just say which they have. Prefixes keep their exact whitespace. |
+| **`truncate: false`** on every embedding request | Ollama's default silently embeds only the start of an over-long passage. We'd rather fail loudly; the chunker keeps passages far under the limit anyway. |
+| **Chunks follow headings**, capped at `max_chunk_chars`; title + heading path embedded in front | A chunk never spans two sections, so its citation is always exact. "Carry over up to 5 days" alone doesn't say *what*; "UK Annual Leave Policy > Carrying over" does. PDFs have no reliable headings, so they cite the page. |
+| **Audience stored per attribute, `null` = everyone; filter is "my value OR null"** | MongoDB's vector-search filters can't match an empty list or a missing field (checked against atlas-local), so "no restriction" must be stored explicitly. The filter runs *inside* the vector search, so restricted text never reaches the agent and filtering can't empty the top results. HR still writes `applies_to` exactly like blueprint conditions. |
+| **Index built from config; missing audience fields backfilled at startup** | Filterable attributes include company custom fields. Adding one would otherwise hide every older policy (a missing field matches nothing). |
+| **Chunks record their embedding model; search filters on it** | Vectors from different models aren't comparable. After a model change, old chunks are ignored until re-ingested instead of returning nonsense. |
+| **Re-upload swaps chunks in one transaction** (30s limit) | Search results are read back from the collection, so old and new passages are never returned together. The limit stops pymongo retrying for 120s when MongoDB is down. |
+| **Store refuses to search until `ensure_ready` has run** | `$vectorSearch` on a missing index returns no results, not an error, which the agent would turn into a confident "I don't know". |
+| **Search is a function, not an endpoint** | The agent calls it as a tool with the employee from the signed-in session; an HR "preview as employee" may come with the admin console. Outages raise rather than returning `[]`, so they can't look like "no policy covers this". |
+| **MongoDB and Ollama addresses from env vars** (`MONGODB_URI`, `OLLAMA_URL`) | They differ between a laptop and Docker Compose while company config doesn't. Defaults match local development. |
+
 ## Build plan
 
 1. ✅ Core models and validation
 2. ✅ Adapter layer (HR/Ticketing/LLM interfaces, Frappe HR, Anthropic, email/calendar/ticketing stubs)
-3. Policy ingestion (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
+3. ✅ Policy ingestion and search (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
 4. Onboarding engine (plan instantiation, state, HR sync, deadline nudges, domain events)
 5. Agent core (tool loop, prompt assembly, confirmations, action log)
 6. Chat API (SSE typed events)
@@ -172,5 +210,5 @@ Later phases add `ingestion/`, `engine/`, `agent/`, `api/`, `mcp_servers/`, `web
 ## Open questions for review
 
 1. ~~**Embeddings (needed for component 3).**~~ **Decided:** Ollama behind an `EmbeddingProvider` interface, default model `qwen3-embedding:4b` (configurable; `0.6b` for CPU-only servers). Chosen over `sentence-transformers` to avoid PyTorch, to keep the adapter a plain async HTTP adapter, and because the same service can later serve a self-hosted LLM.
-2. **Docker isn't installed on this machine**, so the `mongodb-atlas-local` vector-search check and the Frappe HR adapter against a live instance are not verified yet. The Frappe adapter is tested against mocked HTTP responses shaped like Frappe's documented `/api/resource` and `/api/method` APIs; the leave-balance method name (`hrms...get_leave_details`) in particular needs a live check.
+2. **Frappe HR hasn't been run live.** MongoDB vector search is now verified against `mongodb-atlas-local` (integration tests). The Frappe adapter is still only tested against mocked HTTP responses shaped like Frappe's documented `/api/resource` and `/api/method` APIs; the leave-balance method name (`hrms...get_leave_details`) in particular needs a live check.
 3. **HR sync for onboarding tasks** (component 4) — Frappe's "Employee Onboarding" doctype has its own activity list. Do we mirror our plan into it (HR sees progress in Frappe) or keep progress only in our admin console? This decides the extra `HRProvider` methods.

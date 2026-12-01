@@ -138,7 +138,7 @@ def test_a_missing_secret_means_nothing_is_built(monkeypatch, missing):
 
 
 async def test_aclose_closes_everything_even_if_one_fails():
-    broken, others = _Closeable(fail=True), [_Closeable() for _ in range(4)]
+    broken, others = _Closeable(fail=True), [_Closeable() for _ in range(5)]
     adapters = Adapters(broken, *others)
     with pytest.raises(RuntimeError, match="already broken"):
         await adapters.aclose()

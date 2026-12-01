@@ -18,6 +18,14 @@ llm:
   credentials_env:
     api_key: ANTHROPIC_API_KEY
 
+# Changing model or dimensions means re-ingesting every policy.
+embeddings:
+  provider: ollama
+  model: qwen3-embedding:4b
+  dimensions: 1024
+  query_prefix: "Instruct: Given an employee's question, retrieve the HR policy passage that answers it\nQuery: "
+  max_chunk_chars: 1800
+
 connectors:
   hr:
     enabled: true

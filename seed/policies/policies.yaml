@@ -1,0 +1,46 @@
+# Demo policies for Larkspur Analytics. Load with:
+#   uv run python -m onboarding_agent.policies.cli ingest seed/policies/policies.yaml
+#
+# applies_to: attribute -> allowed values (same rules as blueprint conditions).
+# Leave it out to apply to everyone.
+
+policies:
+  - file: annual-leave-uk.md
+    policy_id: annual-leave-uk
+    title: UK Annual Leave Policy
+    applies_to: {location: [London], employment_type: [full_time, part_time, intern]}
+    effective_date: 2026-01-01
+
+  - file: pto-us.md
+    policy_id: pto-us
+    title: US Paid Time Off Policy
+    applies_to: {location: [Austin], employment_type: [full_time, part_time, intern]}
+    effective_date: 2026-01-01
+
+  - file: equipment-and-it.md
+    policy_id: equipment-and-it
+    title: Equipment and IT Security Policy
+    effective_date: 2026-03-01
+
+  - file: expenses.md
+    policy_id: expenses
+    title: Expenses Policy
+    applies_to: {employment_type: [full_time, part_time, intern]}
+    effective_date: 2026-04-01
+
+  - file: remote-work.md
+    policy_id: remote-work
+    title: Hybrid and Remote Working Policy
+    effective_date: 2026-02-01
+
+  - file: leaving-larkspur.md
+    policy_id: leaving-larkspur
+    title: Resignation and Leaving Policy
+    applies_to: {employment_type: [full_time, part_time]}
+    effective_date: 2026-01-01
+
+  - file: contractor-guide.md
+    policy_id: contractor-guide
+    title: Contractor Guide
+    applies_to: {employment_type: [contractor]}
+    effective_date: 2026-05-01

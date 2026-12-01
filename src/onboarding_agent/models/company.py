@@ -6,7 +6,7 @@ import re
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from onboarding_agent.models.common import StrictModel
 from onboarding_agent.models.attributes import CustomFieldDef
@@ -48,6 +48,25 @@ class LLMConfig(StrictModel):
         return _check_env_names(v)
 
 
+class EmbeddingConfig(StrictModel):
+    # Prefixes are sent to the model byte for byte; StrictModel's whitespace stripping
+    # would turn "Query: " into "Query:" and the model would see "Query:How much...".
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+
+    provider: str = "ollama"
+    model: str = Field(default="qwen3-embedding:4b", min_length=1)
+    dimensions: int = Field(default=1024, ge=64, le=8192, description="Vector length requested from the model")
+    query_prefix: str = Field(
+        default="",
+        description="Put in front of search queries; many models need it (qwen3: an 'Instruct: ...\\nQuery: ' line)",
+    )
+    document_prefix: str = Field(default="", description="Put in front of stored passages (nomic: 'search_document: ')")
+    max_chunk_chars: int = Field(
+        default=1800, ge=200, le=8000,
+        description="Longest passage stored; keeps every chunk well inside the model's input limit",
+    )
+
+
 class ConnectorConfig(StrictModel):
     enabled: bool = False
     adapter: str | None = Field(default=None, description="Registered adapter name, e.g. 'frappe'")
@@ -78,6 +97,7 @@ class CompanyConfig(StrictModel):
     timezone: str = "UTC"
     escalation: EscalationContact
     llm: LLMConfig = LLMConfig()
+    embeddings: EmbeddingConfig = EmbeddingConfig()
     connectors: Connectors = Connectors()
     company_rules: list[str] = Field(default=[], description="Added to the system prompt after platform safety rules")
     avatars: dict[str, str] = Field(

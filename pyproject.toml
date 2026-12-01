@@ -31,3 +31,6 @@ dev = [
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Integration tests talk to local services (MongoDB, Ollama); run them with: uv run pytest -m integration
+addopts = "-m 'not integration'"
+markers = ["integration: needs local MongoDB (docker compose up -d) and/or Ollama; localhost only"]

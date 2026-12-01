@@ -15,7 +15,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 
 - **No allowed-value list for standard attributes.**
   Found reviewing `common.py` / conditions.
-  `employment_type: [full-time]` (instead of `full_time`) in a condition loads fine and silently matches nobody. Custom fields can declare `allowed_values`; `role`, `location` and `employment_type` can't.
+  `employment_type: [full-time]` (instead of `full_time`) in a condition loads fine and silently matches nobody. Custom fields can declare `allowed_values`; `role`, `location` and `employment_type` can't. Since component 3 this applies to policy `applies_to` too: `location: [Londn]` uploads fine and the policy reaches nobody.
   Option: optional `allowed_values` for standard attributes in `company.yaml`, checked by `validate_conditions`.
 
 - **Warn when a blueprint task uses a disabled connector.**
@@ -54,21 +54,33 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Option: a "manual" HR adapter that reads employee records HR enters in the admin console (MongoDB). It's a real adapter, so no agent code changes.
   Matters from: onboarding engine (plan instantiation).
 
+- **Removing a custom field silently lifts policy restrictions.**
+  Found building policy search (`policies/store.py`).
+  If HR deletes a custom field that a stored policy's `applies_to` uses, the vector index stops filtering on it, so that policy becomes visible to everyone. Nothing warns.
+  Option: `ensure_ready` (or `check_config` with database access) checks stored policies' `applies_to` against the current attributes and refuses to start, naming the policies to fix.
+
+- **Retrieval misses answers phrased in different words.**
+  Found trying the demo policies (component 3).
+  For "How much holiday do I get?", an Austin contractor's right answer (Contractor Guide → Time off, "Contractors don't receive paid leave") ranks 4th, below unrelated remote-work passages; for "Do I get paid time off?" it ranks 1st. Scores also don't separate relevant from irrelevant well (≈0.71–0.76 for both here), so a fixed score cut-off for "I don't know" won't work.
+  Options: return ~5 passages and let the agent judge relevance (current plan); let the agent search again with rephrased queries (component 5); compare `qwen3-embedding:8b`; add keyword search alongside vectors. Measure with the evaluation set (component 13).
+
+- **Changing filterable attributes rebuilds the search index.**
+  Found building `policies/store.py`.
+  `mongodb-atlas-local` rejects updating a vector index, so a config change that alters it (new filterable custom field, new vector size) drops and recreates it at startup; search is unavailable for a few seconds, and two instances starting at once could race. Fine for one instance; revisit for multiple app instances.
+
+- **Service addresses are configured two ways.**
+  Found building component 3. MongoDB and Ollama addresses come from env vars (they differ between a laptop and Compose), but Frappe's `base_url` is in `company.yaml`.
+  Option: move connector addresses to env vars too (config names the variable, like `credentials_env`). Matters from: Docker Compose packaging.
+
+- **MongoDB has no authentication.**
+  Found writing `docker-compose.yml`. Fine for local development (bound to 127.0.0.1 only), not for a company deployment.
+  Option: root user + app user with credentials from `.env`, `MONGODB_URI` carrying them. Matters from: Docker Compose packaging.
+
 ## Decided, not yet implemented
 
 - **A dependency on a task that doesn't apply to the employee counts as done.**
   Found reviewing `blueprint.py`. E.g. a task depending on London-only `right-to-work-uk` must not block an Austin hire.
   Implement in: onboarding engine (plan instantiation).
-
-- **Policy `applies_to` must be checked at upload.**
-  Found reviewing `policy.py`.
-  Blueprint conditions are checked by `validate_conditions`; policy conditions must be too, and upload metadata should reject unknown keys (`PolicyDocument` itself is a plain `BaseModel`).
-  Implement in: policy ingestion.
-
-- **Re-uploading a policy must replace its chunks atomically.**
-  Found reviewing `policy.py` (after removing versioning).
-  Old chunks out and new chunks in together, so retrieval never mixes old and new text under one citation.
-  Implement in: policy ingestion.
 
 - **Agent-written memories need the user's OK.**
   Found reviewing `memory.py`. A user may mention something sensitive in passing; saving it silently may surprise them.

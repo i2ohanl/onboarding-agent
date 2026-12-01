@@ -8,23 +8,55 @@ import pytest
 from onboarding_agent.models import Employee
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_REAL_CONNECT = socket.socket.connect
+_REAL_CONNECT_EX = socket.socket.connect_ex
+_REAL_GETADDRINFO = socket.getaddrinfo
+_REAL_CREATE_CONNECTION = socket.create_connection
+
+
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+def no_network(monkeypatch, request):
     """Fail any test that tries to open a real connection (CLAUDE.md: no live network calls).
 
     respx and the fake LLM client intercept before a socket is ever opened, so
     mocked tests are unaffected; a test that forgot its mock fails here, loudly,
     instead of quietly trying to reach a real host. Local socketpairs (the asyncio
     event loop uses one) don't call connect, so they keep working.
+
+    Opt-in ``integration`` tests may reach services on this machine, and nothing else.
     """
+    local_ok = request.node.get_closest_marker("integration") is not None
 
-    def refuse(*args, **kwargs):
-        raise RuntimeError("a test tried to use the real network; mock it with respx")
+    def check(host):
+        if isinstance(host, bytes):  # asyncio/httpx resolve b"localhost"
+            host = host.decode(errors="replace")
+        if not (local_ok and host in LOCAL_HOSTS):
+            raise RuntimeError("a test tried to use the real network; mock it with respx")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
-    monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    monkeypatch.setattr(socket, "create_connection", refuse)
+    def host(address):
+        return address[0] if isinstance(address, tuple) else address
+
+    def connect(sock, address):
+        check(host(address))
+        return _REAL_CONNECT(sock, address)
+
+    def connect_ex(sock, address):
+        check(host(address))
+        return _REAL_CONNECT_EX(sock, address)
+
+    def getaddrinfo(hostname, *args, **kwargs):
+        check(hostname)
+        return _REAL_GETADDRINFO(hostname, *args, **kwargs)
+
+    def create_connection(address, *args, **kwargs):
+        check(host(address))
+        return _REAL_CREATE_CONNECTION(address, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(socket, "create_connection", create_connection)
 
 
 @pytest.fixture

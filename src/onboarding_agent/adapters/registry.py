@@ -14,6 +14,7 @@ built with open connections.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,7 @@ from pydantic import BaseModel, ValidationError
 from onboarding_agent.adapters.interfaces import (
     CalendarProvider,
     EmailProvider,
+    EmbeddingProvider,
     HRProvider,
     LLMProvider,
     TicketingProvider,
@@ -34,10 +36,11 @@ from onboarding_agent.adapters.not_connected import (
     NotConnectedTicketing,
 )
 from onboarding_agent.adapters.providers.anthropic_llm import AnthropicLLMProvider
+from onboarding_agent.adapters.providers.ollama_embeddings import OllamaEmbeddingProvider
 from onboarding_agent.adapters.providers.frappe_hr import FrappeHRProvider, FrappeSettings
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.config_loader import ConfigError, format_validation_error, resolve_credentials
-from onboarding_agent.models.company import CompanyConfig, ConnectorConfig, LLMConfig
+from onboarding_agent.models.company import CompanyConfig, ConnectorConfig, EmbeddingConfig, LLMConfig
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,11 @@ CALENDAR_ADAPTERS: dict[str, AdapterSpec] = {}  # out of scope for v1
 LLM_ADAPTERS: dict[str, AdapterSpec] = {
     "anthropic": AdapterSpec(None, AnthropicLLMProvider.from_config, ("api_key",)),
 }
+# Embedding builders get (EmbeddingConfig, environment) instead of credentials: they
+# need no secret, only the service's address, which differs per deployment.
+EMBEDDING_ADAPTERS: dict[str, AdapterSpec] = {
+    "ollama": AdapterSpec(None, OllamaEmbeddingProvider.from_config),
+}
 
 
 @dataclass
@@ -65,11 +73,12 @@ class Adapters:
     email: EmailProvider
     calendar: CalendarProvider
     llm: LLMProvider
+    embeddings: EmbeddingProvider
 
     async def aclose(self) -> None:
         """Close every adapter even if one fails, so one broken connection can't leak the rest."""
         errors: list[Exception] = []
-        for adapter in (self.hr, self.ticketing, self.email, self.calendar, self.llm):
+        for adapter in (self.hr, self.ticketing, self.email, self.calendar, self.llm, self.embeddings):
             try:
                 await adapter.aclose()
             except Exception as exc:  # noqa: BLE001 - collected and re-raised below
@@ -117,14 +126,23 @@ def _check_llm(cfg: LLMConfig) -> AdapterSpec:
     return spec
 
 
+def _check_embeddings(cfg: EmbeddingConfig) -> AdapterSpec:
+    spec = EMBEDDING_ADAPTERS.get(cfg.provider)
+    if spec is None:
+        raise ConfigError(
+            f"embeddings.provider: unknown provider '{cfg.provider}' (known: {sorted(EMBEDDING_ADAPTERS)})"
+        )
+    return spec
+
+
 def validate_connectors(config: CompanyConfig) -> list[str]:
-    """Check the LLM and every enabled connector: adapter, settings, credential names. Needs no secrets.
+    """Check the LLM, the embedding provider and every enabled connector: adapter, settings, credential names. Needs no secrets.
 
     Returns every problem (empty = valid), one per connector, so ``check_config``
     shows them all in one run, like ``cross_check``.
     """
     problems: list[str] = []
-    checks: list[Callable[[], Any]] = [lambda: _check_llm(config.llm)]
+    checks: list[Callable[[], Any]] = [lambda: _check_llm(config.llm), lambda: _check_embeddings(config.embeddings)]
     checks += [lambda kind=kind: _check(kind, getattr(config.connectors, kind)) for kind in _TABLES]
     for check in checks:
         try:
@@ -132,6 +150,14 @@ def validate_connectors(config: CompanyConfig) -> list[str]:
         except ConfigError as exc:
             problems.append(str(exc))
     return problems
+
+
+def build_embeddings(config: CompanyConfig, env: Mapping[str, str] | None = None) -> EmbeddingProvider:
+    try:
+        spec = _check_embeddings(config.embeddings)
+    except ConfigError as exc:
+        raise ConfigError(f"embedding config is invalid:\n  - {exc}") from exc
+    return spec.build(config.embeddings, os.environ if env is None else env)
 
 
 def build_adapters(config: CompanyConfig, env: Mapping[str, str] | None = None) -> Adapters:
@@ -163,4 +189,5 @@ def build_adapters(config: CompanyConfig, env: Mapping[str, str] | None = None) 
         email=build("email", NotConnectedEmail),
         calendar=build("calendar", NotConnectedCalendar),
         llm=llm_spec.build(config.llm, llm_credentials),
+        embeddings=build_embeddings(config, env),
     )

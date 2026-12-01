@@ -45,7 +45,10 @@ def main(argv: list[str] | None = None) -> int:
             errors.append("connectors are invalid:\n" + "\n".join(f"  - {p}" for p in problems))
         else:
             enabled = [k for k, c in company.connectors if c.enabled]
-            ok.append(f"connectors     — llm '{company.llm.provider}', {', '.join(enabled) or 'none'} enabled, settings valid")
+            ok.append(
+                f"connectors     — llm '{company.llm.provider}', embeddings '{company.embeddings.provider}' "
+                f"({company.embeddings.model}), {', '.join(enabled) or 'none'} enabled, settings valid"
+            )
         if blueprint is not None:
             problems = cross_check(company, blueprint)
             if problems:
