@@ -59,6 +59,14 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Planned (README → Build plan, component 5): the agent judges relevance and searches again with rephrased wording.
   Still open: compare `qwen3-embedding:8b`; add keyword search alongside vectors for exact terms ("I-9", "P45"). Decide with the evaluation set (component 13).
 
+- **A finished task can't be reopened.**
+  Found building `onboarding/plan.py`. Done and skipped are final, even for HR, so a task marked done by mistake stays done. Reopening needs a `task_reopened` event and progression subtracting the earlier completion, otherwise completing it again would count XP twice.
+  Option: an HR-only reopen that records `task_reopened`; progression counts a task's XP only if its latest event is a completion.
+
+- **A failed handoff isn't retried.**
+  Found building `onboarding/plan.py` (`ready_handoffs`). Once opening a ticket fails, the task keeps a `problem` and is never retried automatically, so a service desk that was only briefly down leaves the task for a person. Retrying on every refresh instead would pile up failure events while the service desk is switched off (as in the demo).
+  Option: retry only failures the adapter marked `retryable`, with a back-off; or an HR "try again" button in the console.
+
 - **A crash can open a duplicate handoff ticket.**
   Found planning component 4. Opening a `human_handles` handoff is two steps: create the ticket in the service desk, then save it in the plan. They can't share a transaction (the service desk is outside MongoDB), so a crash or MongoDB outage between them leaves a ticket the plan doesn't know about, and the next refresh opens a second one. Accepted for the POC: the window is tiny and the worst case is IT closing a duplicate.
   Options: save "handoff starting" before calling the service desk and flag stuck ones to HR instead of retrying; or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
