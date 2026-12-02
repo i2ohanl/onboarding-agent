@@ -1,0 +1,12 @@
+# A policy that the demo reset does NOT load, so HR can upload it live during the showcase
+# (see docs/demo.md → "HR uploads a policy"):
+#   uv run python -m onboarding_agent.policies.cli ingest seed/showcase/policies.yaml
+#
+# It's a Word document on purpose: that's what HR actually has. Edit it in Word or Pages.
+
+policies:
+  - file: learning-and-development.docx
+    policy_id: learning-and-development
+    title: Learning and Development Policy
+    applies_to: {employment_type: [full_time, part_time]}
+    effective_date: 2026-12-01

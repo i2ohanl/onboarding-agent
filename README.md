@@ -6,6 +6,8 @@ A personal AI agent that a company runs on its own infrastructure. Every employe
 
 ## Quick start
 
+**Showing the demo?** See [docs/demo.md](docs/demo.md): `./scripts/demo_reset.sh` resets everything, then a step-by-step walkthrough.
+
 ```bash
 cp .env.example .env   # fill in keys (only needed from component 5 on)
 uv sync
@@ -201,7 +203,10 @@ onboarding-agent/
 │       ├── wrappers/             #   same interface, adds behaviour on top of any adapter
 │       │   └── coercing_hr.py    #     custom fields → declared types, for every HR system
 │       └── registry.py           #   config → concrete adapters, wrappers applied
+├── scripts/demo_reset.sh         # wipe local MongoDB + demo tickets, bring it back up, re-ingest policies
+├── docs/demo.md                  # how to run the demo for an audience
 ├── seed/policies/                # demo policies (Markdown) + policies.yaml manifest with audiences
+├── seed/showcase/                # a Word policy HR uploads live in the demo (not loaded by the reset)
 ├── seed/employees.yaml           # demo employees for the YAML HR adapter (the demo's HR system)
 ├── docker-compose.yml            # local MongoDB (atlas-local, pinned); component 12 adds the rest
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)

@@ -7,6 +7,7 @@ from policy_helpers import FakeEmbedder, FakeStore, make_pdf
 from onboarding_agent.config_loader import load_yaml_model
 from onboarding_agent.models import CompanyConfig
 from onboarding_agent.policies.cli import Manifest
+from onboarding_agent.policies.parsing import parse_policy_file
 from onboarding_agent.policies.ingest import IngestionError, ingest_policy, validate_upload
 from onboarding_agent.policies.store import StoreError
 
@@ -97,11 +98,21 @@ async def test_too_many_chunks(monkeypatch):
         await _ingest()
 
 
-def test_demo_seed_manifest_is_valid_and_files_exist():
-    manifest_path = ROOT / "seed" / "policies" / "policies.yaml"
+@pytest.mark.parametrize("folder", ["policies", "showcase"])
+def test_demo_seed_manifests_are_valid_and_files_parse(folder):
+    manifest_path = ROOT / "seed" / folder / "policies.yaml"
     manifest = load_yaml_model(manifest_path, Manifest)
     for entry in manifest.policies:
         validate_upload(entry.model_dump(exclude={"file"}), COMPANY)
-        assert (manifest_path.parent / entry.file).is_file(), entry.file
+        path = manifest_path.parent / entry.file
+        assert path.is_file(), entry.file
+        assert parse_policy_file(path.name, path.read_bytes()), entry.file
     ids = [e.policy_id for e in manifest.policies]
     assert len(ids) == len(set(ids))
+
+
+def test_showcase_policy_is_not_loaded_by_the_demo_reset():
+    # The showcase upload only works as a before/after if the reset (seed/policies) doesn't load it.
+    seed = {e.policy_id for e in load_yaml_model(ROOT / "seed" / "policies" / "policies.yaml", Manifest).policies}
+    showcase = {e.policy_id for e in load_yaml_model(ROOT / "seed" / "showcase" / "policies.yaml", Manifest).policies}
+    assert not seed & showcase
