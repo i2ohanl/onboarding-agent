@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from onboarding_agent.agent.platform_rules import PLATFORM_RULES
-from onboarding_agent.agent.prompt import spoken_date, system_prompt, turn_context
+from onboarding_agent.agent.prompt import system_prompt, turn_context
 from onboarding_agent.config_loader import load_yaml_model
 from onboarding_agent.models import Actor, ActorKind, Blueprint, CompanyConfig, PersonaOverrides, resolve_persona
 from onboarding_agent.onboarding.plan import build_plan, complete_task, skip_task
@@ -128,6 +128,3 @@ def test_context_when_onboarding_is_complete(london_employee, plan):
     text = turn_context(london_employee, build_view(plan, date(2026, 12, 20)), date(2026, 12, 20))
     assert text.endswith("- Onboarding is complete: all 9 tasks are finished.")
 
-
-def test_spoken_date_has_no_zero_padding():
-    assert spoken_date(date(2026, 12, 7)) == "Monday 7 December 2026"

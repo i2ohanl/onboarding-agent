@@ -24,7 +24,7 @@ from typing import TextIO
 
 from onboarding_agent.adapters.base import ActionStatus, AdapterError
 from onboarding_agent.agent.agent import MAX_MESSAGE_CHARS, Agent
-from onboarding_agent.agent.conversation_store import (
+from onboarding_agent.agent.stores.conversations import (
     ConversationConflict,
     ConversationStore,
     ConversationStoreError,

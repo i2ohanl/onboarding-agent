@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from functools import partial
 
 from onboarding_agent.adapters.registry import build_adapters
-from onboarding_agent.agent.action_log_store import MongoActionLogStore
+from onboarding_agent.agent.stores.action_log import MongoActionLogStore
 from onboarding_agent.agent.agent import Agent
-from onboarding_agent.agent.conversation_store import ConversationStore, MongoConversationStore
+from onboarding_agent.agent.stores.conversations import ConversationStore, MongoConversationStore
 from onboarding_agent.agent.tools.base import ToolSetup
 from onboarding_agent.agent.tools.catalog import build_tools
 from onboarding_agent.config_loader import load_config, load_service_desk

@@ -13,9 +13,10 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from onboarding_agent.adapters.base import ActionResult, AdapterError, spoken_fields
+from onboarding_agent.adapters.base import ActionResult, AdapterError
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
 from onboarding_agent.models.core.employee import Employee
+from onboarding_agent.utils.speech import spoken_fields
 
 # canonical Employee field -> standard Frappe HRMS Employee field
 DEFAULT_FIELD_MAP: dict[str, str] = {

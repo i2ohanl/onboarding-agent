@@ -143,12 +143,3 @@ async def test_aclose_closes_everything_even_if_one_fails():
     with pytest.raises(RuntimeError, match="already broken"):
         await adapters.aclose()
     assert all(a.closed for a in others)
-
-
-def test_spoken_helpers():
-    from onboarding_agent.adapters.base import spoken_fields, spoken_list
-    assert spoken_fields(["tshirt_size"]) == "tshirt size"
-    assert spoken_fields(["tshirt_size", "visa_expiry", "has_parking"]) == "tshirt size, visa expiry and has parking"
-    assert spoken_list(["S", "M", "L"], last="or") == "S, M or L"
-    assert spoken_list(["Rock and roll", "Jazz"], last="or") == "Rock and roll or Jazz"
-    assert spoken_list([]) == ""

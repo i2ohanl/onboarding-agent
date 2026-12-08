@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, create_model
 
-from onboarding_agent.adapters.base import ActionResult, AdapterError, NotConnectedError, field_label, spoken_list
+from onboarding_agent.adapters.base import ActionResult, AdapterError, NotConnectedError
 from onboarding_agent.agent.tools.base import (
     ConfirmedTool,
     DirectTool,
@@ -37,6 +37,7 @@ from onboarding_agent.models.onboarding.blueprint import TASK_ID, TaskMode
 from onboarding_agent.models.onboarding.plan import PlanTask
 from onboarding_agent.onboarding.plan import PlanError
 from onboarding_agent.onboarding.store import PlanNotFoundError, PlanStoreError
+from onboarding_agent.utils.speech import field_label, spoken_list
 
 
 # ---- leave ------------------------------------------------------------------------

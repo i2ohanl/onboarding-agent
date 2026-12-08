@@ -16,8 +16,6 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from onboarding_agent.adapters.base import spoken_fields
-from onboarding_agent.agent.prompt import spoken_date
 from onboarding_agent.agent.tools.base import DirectTool, EmptyInput, ToolContext, ToolInput, ToolRefused
 from onboarding_agent.models.core.actor import Actor, ActorKind
 from onboarding_agent.models.onboarding.blueprint import TASK_ID, TaskMode
@@ -25,6 +23,7 @@ from onboarding_agent.onboarding.due import DueStatus
 from onboarding_agent.onboarding.plan import PlanError
 from onboarding_agent.onboarding.store import PlanNotFoundError, PlanStoreError
 from onboarding_agent.onboarding.view import PlanView, TaskView
+from onboarding_agent.utils.speech import spoken_date, spoken_fields
 
 NO_PLAN = "You don't have an onboarding plan yet. HR sets it up, so the People Team can help if you expected one."
 STORE_DOWN = "I couldn't load your onboarding plan just now. Please try again shortly."

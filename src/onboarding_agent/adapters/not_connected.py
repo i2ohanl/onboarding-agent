@@ -13,14 +13,13 @@ from onboarding_agent.adapters.base import (
     ActionResult,
     NotConnectedError,
     not_connected_message,
-    spoken_fields,
-    spoken_list,
 )
 from onboarding_agent.adapters.interfaces.calendar import CalendarProvider, MeetingRequest
 from onboarding_agent.adapters.interfaces.email import EmailMessage, EmailProvider
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
 from onboarding_agent.adapters.interfaces.ticketing import Ticket, TicketingProvider, TicketRequest
 from onboarding_agent.models.core.employee import Employee
+from onboarding_agent.utils.speech import spoken_fields, spoken_list
 
 
 class NotConnectedHR(HRProvider):

@@ -8,7 +8,7 @@ from test_agent import BOTH_FIELDS, ready_for_details, setup
 from onboarding_agent.adapters.base import ActionStatus
 from onboarding_agent.adapters.interfaces.llm import ChatMessage, TextPart
 from onboarding_agent.agent.cli import TerminalRenderer, chat, print_recent
-from onboarding_agent.agent.conversation_store import ConversationConflict
+from onboarding_agent.agent.stores.conversations import ConversationConflict
 from onboarding_agent.models.agent.events import (
     ActionOutcome,
     Citation,

@@ -30,6 +30,7 @@ from onboarding_agent.models.core.employee import Employee
 from onboarding_agent.models.persona.persona import EffectivePersona
 from onboarding_agent.onboarding.due import DueStatus
 from onboarding_agent.onboarding.view import PlanView
+from onboarding_agent.utils.speech import spoken_date
 
 
 def system_prompt(company: CompanyConfig, persona: EffectivePersona) -> list[SystemSegment]:
@@ -120,8 +121,3 @@ def _plan_lines(plan: PlanView | None) -> list[str]:
     if today:
         lines.append(f"- Due today: {'; '.join(t.task.title for t in today)}.")
     return lines
-
-
-def spoken_date(d: date) -> str:
-    """'Wednesday 2 December 2026': no zero padding, reads and speaks naturally."""
-    return f"{d:%A} {d.day} {d:%B %Y}"

@@ -61,23 +61,3 @@ class NotConnectedError(AdapterError):
 def not_connected_message(intent: str, system: str) -> str:
     return f"I wanted to {intent}, but I don't have access to {system} yet."
 
-
-def field_label(name: str) -> str:
-    """Speakable form of a field name: ``tshirt_size`` -> "tshirt size".
-
-    Good enough for the POC; proper labels ("T-shirt size") would need a label
-    in the field's config (see TODO.md).
-    """
-    return name.replace("_", " ")
-
-
-def spoken_list(items: list[str], last: str = "and") -> str:
-    """["a", "b", "c"] -> "a, b and c" (or "a, b or c" with ``last="or"``), as a person would say it."""
-    if len(items) <= 1:
-        return "".join(items)
-    return f"{', '.join(items[:-1])} {last} {items[-1]}"
-
-
-def spoken_fields(names: list[str]) -> str:
-    """Field names as speakable text: ["tshirt_size", "visa_expiry"] -> "tshirt size and visa expiry"."""
-    return spoken_list([field_label(n) for n in names])

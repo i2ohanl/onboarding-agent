@@ -22,9 +22,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, create_model
 
-from onboarding_agent.adapters.base import ActionResult, AdapterError, NotConnectedError, spoken_list
+from onboarding_agent.adapters.base import ActionResult, AdapterError, NotConnectedError
 from onboarding_agent.adapters.interfaces.ticketing import Ticket, TicketRequest
-from onboarding_agent.agent.prompt import spoken_date
 from onboarding_agent.agent.tools.base import (
     ConfirmedTool,
     DirectTool,
@@ -39,6 +38,7 @@ from onboarding_agent.models.agent.events import ConfirmationDetail
 from onboarding_agent.models.core.employee import Employee
 from onboarding_agent.models.service_desk.catalog import RequestOption, RequestType, ServiceDeskCatalog
 from onboarding_agent.onboarding.due import today_in
+from onboarding_agent.utils.speech import spoken_date, spoken_list
 
 MAX_LISTED = 20  # newest first; enough for anyone in their first months
 NO_EMAIL = (

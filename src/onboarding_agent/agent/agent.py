@@ -45,7 +45,7 @@ from onboarding_agent.adapters.interfaces.llm import (
     ToolResultPart,
     TurnComplete,
 )
-from onboarding_agent.agent.action_log_store import ActionLogStore
+from onboarding_agent.agent.stores.action_log import ActionLogStore
 from onboarding_agent.agent.citation_filter import CitationFilter
 from onboarding_agent.agent.prompt import system_prompt, turn_context
 from onboarding_agent.agent.tools.base import ConfirmedTool, DirectTool, PolicySearch, Tool, ToolContext, ToolRefused

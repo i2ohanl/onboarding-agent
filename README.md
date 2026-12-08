@@ -162,8 +162,9 @@ onboarding-agent/
 │   │   ├── prompt.py             #   system prompt layers (stable) + per-turn context note (changing)
 │   │   ├── agent.py              #   the tool loop: send() / answer() -> stream of typed events
 │   │   ├── citation_filter.py    #   streamed text -> speakable text + citation events
-│   │   ├── conversation_store.py #   MongoDB, user-owned: conversations (reads always per employee)
-│   │   ├── action_log_store.py   #   MongoDB, org-owned: the action log
+│   │   ├── stores/               #   MongoDB, one store per privacy owner
+│   │   │   ├── conversations.py  #     user-owned: conversations (reads always per employee)
+│   │   │   └── action_log.py     #     org-owned: the action log
 │   │   ├── wiring.py             #   config -> a ready agent (shared by the CLI and, later, the chat API)
 │   │   ├── cli.py                #   terminal chat: the first client of the event stream
 │   │   └── tools/                #   what the model can call; the employee always comes from the session
@@ -192,6 +193,7 @@ onboarding-agent/
 │   ├── demo_desk/cli.py          # play IT in demos: list / show / resolve tickets in the file-backed desk
 │   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
+│   ├── utils/speech.py           # speakable text (lists, field names, dates); used by adapters and the agent
 │   ├── check_config.py           # CLI: validate config/ files
 │   └── adapters/                 # [2] adapter layer
 │       ├── base.py               #   ActionResult, AdapterError, NotConnectedError

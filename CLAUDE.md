@@ -21,7 +21,7 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 
 ## Conventions
 - Python 3.12, managed with **uv** (`uv sync`, `uv run pytest`, `uv add <pkg>` only after approval). `src/` layout, package `onboarding_agent`.
-- **One folder per feature.** Feature code lives in its own package (`policies/`, `onboarding/`, ...), and its models in the matching `models/<feature>/` sub-package. Models used by several features go in `models/core/`. Never add loose files to a shared folder.
+- **One folder per feature.** Feature code lives in its own package (`policies/`, `onboarding/`, ...), and its models in the matching `models/<feature>/` sub-package. Models used by several features go in `models/core/`. Never add loose files to a shared folder. Small helpers used by several layers go in `utils/<concept>.py` (e.g. `utils/speech.py`): one concept per module, named for it, importing nothing else from this project.
 - **Pydantic v2** for every domain/config model. Config models use `extra="forbid"` so typos in HR-edited YAML fail loudly.
 - Config is YAML in `config/`. **Secrets never go in YAML**: config holds env-var *names* (`credentials_env`), resolved at startup by `config_loader.resolve_credentials`.
 - Adapter layer layout: `interfaces/` holds the contracts; `providers/` holds the real implementations, one module per external system (`frappe_hr.py`, `anthropic_llm.py`), each translating that system only; `not_connected.py` holds the stand-ins for switched-off connectors; `wrappers/` implement an interface by wrapping another adapter to add behaviour every system of that kind needs (e.g. custom-field type conversion); `registry.py` is the only place that picks adapters and applies wrappers.

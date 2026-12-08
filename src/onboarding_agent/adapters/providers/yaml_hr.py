@@ -20,10 +20,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from onboarding_agent.adapters.base import ActionResult, AdapterError, spoken_fields
+from onboarding_agent.adapters.base import ActionResult, AdapterError
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
 from onboarding_agent.config_loader import ConfigError, load_yaml_model
 from onboarding_agent.models.core.employee import Employee
+from onboarding_agent.utils.speech import spoken_fields
 
 
 class YamlHRSettings(BaseModel):

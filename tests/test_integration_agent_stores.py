@@ -12,8 +12,8 @@ import pytest
 
 from onboarding_agent.adapters.base import ActionStatus
 from onboarding_agent.adapters.interfaces.llm import ChatMessage, TextPart, ToolCallPart, ToolResultPart
-from onboarding_agent.agent.action_log_store import MongoActionLogStore
-from onboarding_agent.agent.conversation_store import ConversationConflict, MongoConversationStore
+from onboarding_agent.agent.stores.action_log import MongoActionLogStore
+from onboarding_agent.agent.stores.conversations import ConversationConflict, MongoConversationStore
 from onboarding_agent.models.agent.action_log import ActionDecision, ActionLogEntry
 from onboarding_agent.models.agent.conversation import Conversation, PendingConfirmation, PendingProposal
 from onboarding_agent.models.policies.policy import PolicyHit
