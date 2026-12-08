@@ -29,7 +29,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from onboarding_agent.adapters.base import ActionResult, AdapterError
 from onboarding_agent.adapters.interfaces.ticketing import Ticket, TicketingProvider, TicketRequest
@@ -51,11 +51,12 @@ class StoredTicket(TicketRequest):
 
     id: str
     status: Literal["Open", "Resolved"] = "Open"
-    created_at: datetime
-    resolved_at: datetime | None = None
+    created_at: AwareDatetime
+    resolved_at: AwareDatetime | None = None
 
     def to_ticket(self) -> Ticket:
-        return Ticket(id=self.id, summary=self.summary, status=self.status, resolved=self.status == "Resolved")
+        return Ticket(id=self.id, summary=self.summary, status=self.status, resolved=self.status == "Resolved",
+                      created_at=self.created_at)
 
 
 class TicketFile(BaseModel):
@@ -106,6 +107,12 @@ class FileTicketingProvider(TicketingProvider):
     async def get_ticket(self, ticket_id: str) -> Ticket | None:
         stored = (await asyncio.to_thread(self._read)).get(ticket_id)
         return stored.to_ticket() if stored else None
+
+    async def list_tickets_for(self, requester_email: str) -> list[Ticket]:
+        key = requester_email.strip().casefold()
+        mine = [t for t in (await asyncio.to_thread(self._read)).values()
+                if t.requester_email and t.requester_email.strip().casefold() == key]
+        return [t.to_ticket() for t in sorted(mine, key=lambda t: t.created_at, reverse=True)]
 
     # -- the IT side (used by the demo desk CLI, not part of the interface) --
 

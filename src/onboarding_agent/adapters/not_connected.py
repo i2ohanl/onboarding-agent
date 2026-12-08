@@ -48,6 +48,9 @@ class NotConnectedTicketing(TicketingProvider):
     async def get_ticket(self, ticket_id: str) -> Ticket | None:
         raise NotConnectedError(not_connected_message(f"check ticket {ticket_id}", self.SYSTEM))
 
+    async def list_tickets_for(self, requester_email: str) -> list[Ticket]:
+        raise NotConnectedError(not_connected_message("look up your requests", self.SYSTEM))
+
 
 class NotConnectedEmail(EmailProvider):
     async def send_email(self, message: EmailMessage) -> ActionResult:

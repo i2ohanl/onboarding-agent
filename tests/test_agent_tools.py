@@ -1,14 +1,15 @@
 """The agent's tools, run directly (no LLM): inputs, results, refusals and failure paths."""
 
 import pytest
-from agent_helpers import HR_USER, FakeEmail, FakeSearch, InMemoryPlanStore, WritableHR, make_context
+from agent_helpers import HR_USER, FakeEmail, FakeSearch, InMemoryPlanStore, WritableHR, make_context, service_desk
 from onboarding_helpers import FakeHR
 
 from onboarding_agent.adapters.base import ActionResult, ActionStatus, AdapterError, NotConnectedError
 from onboarding_agent.adapters.interfaces.hr import LeaveBalance
 from onboarding_agent.models.agent.citations import MARKER_PATTERN, CitationRegistry
-from onboarding_agent.agent.tools.base import ConfirmedTool, DirectTool, ToolRefused, json_schema
-from onboarding_agent.agent.tools.catalog import build_tools
+from onboarding_agent.agent.tools import catalog
+from onboarding_agent.agent.tools.base import ConfirmedTool, DirectTool, Tool, ToolRefused, ToolSetup, json_schema
+from onboarding_agent.agent.tools.catalog import TOOLS, build_tools
 from onboarding_agent.agent.tools.escalate import Escalate
 from onboarding_agent.agent.tools.hr import GetLeaveBalance, UpdateMyDetails
 from onboarding_agent.agent.tools.plan import NO_PLAN, STORE_DOWN, CompleteTask, GetMyPlan
@@ -51,9 +52,9 @@ async def task_status(ctx, task_id):
 # ---- catalog and schemas --------------------------------------------------------------
 
 def test_catalog_offers_every_tool_with_a_valid_spec(ctx):
-    tools = build_tools(ctx.company, ctx.hr)
+    tools = build_tools(ToolSetup(ctx.company, ctx.hr, service_desk()))
     assert set(tools) == {"search_policies", "get_my_plan", "complete_task", "get_leave_balance",
-                          "escalate", "update_my_details"}
+                          "escalate", "update_my_details", "get_my_requests", "raise_service_request"}
     for tool in tools.values():
         spec = tool.spec()
         assert spec.input_schema["type"] == "object"
@@ -62,8 +63,29 @@ def test_catalog_offers_every_tool_with_a_valid_spec(ctx):
     assert isinstance(tools["complete_task"], DirectTool)
 
 
+def test_every_tool_class_is_listed_in_the_catalog():
+    """A tool written but not added to TOOLS would silently never be offered."""
+    def concrete(cls):
+        for sub in cls.__subclasses__():
+            yield from ([sub] if not getattr(sub, "__abstractmethods__", None) else []) + list(concrete(sub))
+    ours = {c for c in concrete(Tool) if c.__module__.startswith("onboarding_agent.")}  # not tests' fakes
+    assert ours - set(TOOLS) == set()
+
+
+def test_a_tool_that_declines_is_left_out_and_names_must_be_unique(ctx, monkeypatch):
+    class Twin(SearchPolicies):
+        pass
+
+    monkeypatch.setattr(catalog, "TOOLS", (SearchPolicies, Twin))
+    with pytest.raises(ValueError, match="share a name"):
+        build_tools(ToolSetup(ctx.company, ctx.hr))
+
+    monkeypatch.setattr(Twin, "from_setup", classmethod(lambda cls, setup: None))
+    assert list(build_tools(ToolSetup(ctx.company, ctx.hr))) == ["search_policies"]
+
+
 def test_update_tool_is_left_out_when_nothing_is_writable(ctx, london_employee):
-    assert "update_my_details" not in build_tools(ctx.company, WritableHR(london_employee, writable=()))
+    assert "update_my_details" not in build_tools(ToolSetup(ctx.company, WritableHR(london_employee, writable=())))
 
 
 def test_update_schema_offers_only_writable_fields_with_their_allowed_values(ctx, london_employee):
@@ -221,7 +243,7 @@ async def test_leave_when_hr_is_not_connected(london_employee):
 # ---- update_my_details -------------------------------------------------------------------------------
 
 def update_tool(ctx):
-    return build_tools(ctx.company, ctx.hr)["update_my_details"]
+    return build_tools(ToolSetup(ctx.company, ctx.hr))["update_my_details"]
 
 
 async def test_proposing_changes_nothing_and_describes_the_change(ctx, hr):

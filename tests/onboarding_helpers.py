@@ -101,6 +101,7 @@ class FakeTicketing(TicketingProvider):
     def __init__(self) -> None:
         self.requests: list[TicketRequest] = []
         self.tickets: dict[str, Ticket] = {}
+        self.requesters: dict[str, str | None] = {}  # ticket id -> who it was raised for
         self.create_result: ActionResult | None = None
         self.create_raises: Exception | None = None
         self.get_raises: Exception | None = None
@@ -114,12 +115,18 @@ class FakeTicketing(TicketingProvider):
         ticket = Ticket(id=f"IT-{len(self.requests)}", summary=request.summary, status="Open",
                         resolved=False, url=f"https://desk.example/IT-{len(self.requests)}")
         self.tickets[ticket.id] = ticket
+        self.requesters[ticket.id] = request.requester_email
         return ActionResult.completed(f"I've raised ticket {ticket.id}.", ticket=ticket.model_dump())
 
     async def get_ticket(self, ticket_id):
         if self.get_raises is not None:
             raise self.get_raises
         return self.tickets.get(ticket_id)
+
+    async def list_tickets_for(self, requester_email):
+        if self.get_raises is not None:
+            raise self.get_raises
+        return [t for t in reversed(self.tickets.values()) if self.requesters.get(t.id) == requester_email]
 
     def resolve(self, ticket_id: str) -> None:
         self.tickets[ticket_id] = self.tickets[ticket_id].model_copy(update={"status": "Done", "resolved": True})

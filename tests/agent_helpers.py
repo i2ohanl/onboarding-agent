@@ -16,6 +16,7 @@ from onboarding_agent.agent.tools.base import ToolContext
 from onboarding_agent.config_loader import load_yaml_model
 from onboarding_agent.models import Actor, ActorKind, Blueprint, CompanyConfig, Employee
 from onboarding_agent.models.policies.policy import PolicyHit
+from onboarding_agent.models.service_desk.catalog import ServiceDeskCatalog
 from onboarding_agent.onboarding.service import OnboardingService
 
 NOW = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)  # Wednesday; Priya started on Tuesday 1 December
@@ -87,6 +88,10 @@ def blueprint() -> Blueprint:
     return load_yaml_model("config/blueprint.yaml", Blueprint)
 
 
+def service_desk() -> ServiceDeskCatalog:
+    return load_yaml_model("config/service_desk.yaml", ServiceDeskCatalog)
+
+
 def make_context(employee: Employee, **overrides) -> ToolContext:
     """A context for ``employee`` with fakes everywhere; override any part by keyword."""
     config = overrides.pop("company", None) or company()
@@ -103,6 +108,7 @@ def make_context(employee: Employee, **overrides) -> ToolContext:
         # Wrapped like the registry does, so values are checked as in production.
         hr=CoercingHRProvider(hr, config.custom_fields),
         email=overrides.pop("email", None) or NotConnectedEmail(),
+        ticketing=overrides.pop("ticketing", None) or FakeTicketing(),
         search=overrides.pop("search", None) or FakeSearch(),
         citations=overrides.pop("citations", None) or CitationRegistry(),
         clock=lambda: NOW,

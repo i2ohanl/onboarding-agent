@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel
 
 from onboarding_agent.adapters.base import ActionResult
 
@@ -22,6 +22,7 @@ class Ticket(BaseModel):
     status: str  # the service desk's own wording ("Done", "Resolved", "Closed - Fixed"), for showing people
     resolved: bool
     url: str | None = None
+    created_at: AwareDatetime | None = None  # aware, so it converts to the company's timezone safely
 
 
 class TicketingProvider(ABC):
@@ -33,5 +34,10 @@ class TicketingProvider(ABC):
 
     @abstractmethod
     async def get_ticket(self, ticket_id: str) -> Ticket | None: ...
+
+    @abstractmethod
+    async def list_tickets_for(self, requester_email: str) -> list[Ticket]:
+        """Tickets raised for this person, newest first: the agent's own requests and any
+        handoff opened for them. Asked of the service desk, because it knows the current status."""
 
     async def aclose(self) -> None: ...

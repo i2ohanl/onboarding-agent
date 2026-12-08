@@ -36,7 +36,7 @@ async def test_create_then_get(tmp_path):
     result = await desk.create_ticket(LAPTOP)
     assert result.ok and result.message == "I've raised ticket DESK-1 with the service desk."
     assert result.data["ticket"] == {"id": "DESK-1", "summary": LAPTOP.summary, "status": "Open",
-                                     "resolved": False, "url": None}
+                                     "resolved": False, "url": None, "created_at": NOW}
     ticket = await desk.get_ticket("DESK-1")
     assert (ticket.status, ticket.resolved) == ("Open", False)
 

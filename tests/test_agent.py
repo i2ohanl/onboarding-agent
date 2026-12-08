@@ -14,6 +14,7 @@ from agent_helpers import (
     blueprint,
     company,
     reply,
+    service_desk,
 )
 from onboarding_helpers import FakeTicketing
 
@@ -24,6 +25,7 @@ from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.agent import agent as agent_module
 from onboarding_agent.agent.agent import Agent
 from onboarding_agent.agent.platform_rules import PLATFORM_RULES
+from onboarding_agent.agent.tools.base import ToolSetup
 from onboarding_agent.agent.tools.catalog import build_tools
 from onboarding_agent.models import TaskStatus
 from onboarding_agent.models.agent.action_log import ActionDecision
@@ -44,7 +46,8 @@ LEAVE = PolicyHit(policy_id="annual-leave-uk", title="UK Annual Leave Policy", s
 BOTH_FIELDS = {"values": {"tshirt_size": "M", "dietary_requirements": "vegetarian"}, "task_id": "personal-details"}
 
 
-def setup(employee, *turns, hr=None, search=None, store=None, action_log=None, email=None, max_rounds=8):
+def setup(employee, *turns, hr=None, search=None, store=None, action_log=None, email=None, max_rounds=8,
+          desk=None):
     config = company()
     raw_hr = hr or WritableHR(employee)
     wrapped = CoercingHRProvider(raw_hr, config.custom_fields)
@@ -52,11 +55,13 @@ def setup(employee, *turns, hr=None, search=None, store=None, action_log=None, e
                                    store=store or InMemoryPlanStore(), timezone=config.timezone, clock=lambda: NOW)
     llm = ScriptedLLM(*turns)
     log = action_log or MemoryActionLog()
-    agent = Agent(llm=llm, tools=build_tools(config, wrapped), company=config, hr=wrapped, onboarding=onboarding,
-                  email=email or NotConnectedEmail(), search=search or FakeSearch([LEAVE]), action_log=log,
+    ticketing = FakeTicketing()
+    agent = Agent(llm=llm, tools=build_tools(ToolSetup(config, wrapped, desk)), company=config, hr=wrapped, onboarding=onboarding,
+                  email=email or NotConnectedEmail(), ticketing=ticketing, search=search or FakeSearch([LEAVE]), action_log=log,
                   clock=lambda: NOW, max_rounds=max_rounds)
     conversation = Conversation(employee_id=employee.id, created_at=NOW, updated_at=NOW)
-    return SimpleNamespace(agent=agent, llm=llm, hr=raw_hr, onboarding=onboarding, log=log, conversation=conversation)
+    return SimpleNamespace(agent=agent, llm=llm, hr=raw_hr, onboarding=onboarding, log=log, conversation=conversation,
+                           ticketing=ticketing)
 
 
 async def send(s, text):
@@ -97,7 +102,8 @@ async def test_the_model_gets_the_layered_system_prompt_and_every_tool(london_em
     await send(s, "hi")
     assert s.llm.system[0].text == PLATFORM_RULES
     assert {t.name for t in s.llm.tools} == {"search_policies", "get_my_plan", "complete_task",
-                                             "get_leave_balance", "escalate", "update_my_details"}
+                                             "get_leave_balance", "escalate", "update_my_details",
+                                             "get_my_requests"}
 
 
 @pytest.mark.parametrize("text", ["", "   ", "x" * 4001])
@@ -354,3 +360,21 @@ async def test_a_failing_action_is_reported_not_raised(london_employee):
     outcome = (await answer(s, request.id, accept=True))[0]
     assert outcome.status is ActionStatus.FAILED and outcome.retryable
     assert s.llm.requests[1][-1].parts[0].is_error
+
+
+async def test_a_service_request_is_raised_only_after_the_employee_accepts(london_employee):
+    salesforce = {"request_type": "application-access", "item": "Salesforce", "details": "To see client accounts"}
+    s = setup(london_employee, reply(calls=[("raise_service_request", salesforce)]), reply("Done, it's DESK-1."),
+              desk=service_desk())
+    request = (await send(s, "can I get Salesforce?"))[-2]
+    assert isinstance(request, ConfirmationRequest)
+    assert request.summary == "I'll raise a ticket with the IT Service Desk for access to an application: Salesforce. OK?"
+    assert s.ticketing.requests == []  # nothing raised while the employee is deciding
+
+    outcome = (await answer(s, request.id, accept=True))[0]
+    assert outcome.status is ActionStatus.COMPLETED
+    assert [r.summary for r in s.ticketing.requests] == ["Access to an application: Salesforce for Priya Shah"]
+    entry = s.log.entries[0]
+    assert (entry.action, entry.recipient, entry.decision) == ("raise_service_request", "IT Service Desk",
+                                                              ActionDecision.CONFIRMED)
+    assert (await s.onboarding.get_plan(london_employee.id)) is None  # not an onboarding task

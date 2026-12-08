@@ -15,8 +15,9 @@ from onboarding_agent.adapters.registry import build_adapters
 from onboarding_agent.agent.action_log_store import MongoActionLogStore
 from onboarding_agent.agent.agent import Agent
 from onboarding_agent.agent.conversation_store import ConversationStore, MongoConversationStore
+from onboarding_agent.agent.tools.base import ToolSetup
 from onboarding_agent.agent.tools.catalog import build_tools
-from onboarding_agent.config_loader import load_config
+from onboarding_agent.config_loader import load_config, load_service_desk
 from onboarding_agent.onboarding.service import OnboardingService
 from onboarding_agent.onboarding.store import MongoPlanStore
 from onboarding_agent.policies.audience import filterable_attributes
@@ -37,6 +38,7 @@ async def open_agent(config_dir: str) -> AsyncIterator[AgentRuntime]:
     """Raises ConfigError (bad config, missing API key) before opening anything, and a store
     error if MongoDB isn't reachable."""
     company, blueprint = load_config(config_dir)
+    service_desk = load_service_desk(config_dir, company)
     adapters = build_adapters(company)
     client, db = connect()
     try:
@@ -54,8 +56,15 @@ async def open_agent(config_dir: str) -> AsyncIterator[AgentRuntime]:
                                        store=plans, timezone=company.timezone)
         search = partial(search_policies, embedder=adapters.embeddings, store=policies, attributes=attributes)
         agent = Agent(
-            llm=adapters.llm, tools=build_tools(company, adapters.hr), company=company, hr=adapters.hr,
-            onboarding=onboarding, email=adapters.email, search=search, action_log=action_log,
+            llm=adapters.llm, 
+            tools=build_tools(ToolSetup(company=company, hr=adapters.hr, service_desk=service_desk)), 
+            company=company,
+            hr=adapters.hr, 
+            onboarding=onboarding, 
+            email=adapters.email, 
+            ticketing=adapters.ticketing,
+            search=search, 
+            action_log=action_log,
         )
         yield AgentRuntime(agent=agent, conversations=conversations, onboarding=onboarding)
     finally:

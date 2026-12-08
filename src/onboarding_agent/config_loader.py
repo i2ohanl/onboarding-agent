@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 from onboarding_agent.models.onboarding.blueprint import Blueprint
 from onboarding_agent.models.company.company import CompanyConfig, ConnectorConfig, LLMConfig
 from onboarding_agent.models.core.attributes import validate_conditions
+from onboarding_agent.models.service_desk.catalog import ServiceDeskCatalog
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -94,6 +95,32 @@ def load_config(config_dir: str | Path) -> tuple[CompanyConfig, Blueprint]:
     if problems:
         raise ConfigError("config files are inconsistent:\n" + "\n".join(f"  - {p}" for p in problems))
     return company, blueprint
+
+
+SERVICE_DESK_FILE = "service_desk.yaml"
+
+
+def load_service_desk(config_dir: str | Path, company: CompanyConfig) -> ServiceDeskCatalog | None:
+    """Load service_desk.yaml, or None if the company has none (the agent then raises no requests).
+
+    A separate file because the service desk team maintains it, not HR. Its
+    conditions are checked against company.yaml's attributes, like the blueprint's.
+    """
+    path = Path(config_dir) / SERVICE_DESK_FILE
+    if not path.exists():
+        return None
+    catalog = load_yaml_model(path, ServiceDeskCatalog)
+    problems = check_service_desk(company, catalog)
+    if problems:
+        raise ConfigError(f"{path} doesn't match company.yaml:\n" + "\n".join(f"  - {p}" for p in problems))
+    return catalog
+
+
+def check_service_desk(company: CompanyConfig, catalog: ServiceDeskCatalog) -> list[str]:
+    problems: list[str] = []
+    for where, conditions in catalog.every_condition():
+        problems += validate_conditions(conditions, company.custom_fields, where)
+    return problems
 
 
 def resolve_credentials(

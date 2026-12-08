@@ -35,6 +35,7 @@ from typing import Any
 from onboarding_agent.adapters.base import ActionResult, AdapterError
 from onboarding_agent.adapters.interfaces.email import EmailProvider
 from onboarding_agent.adapters.interfaces.hr import HRProvider
+from onboarding_agent.adapters.interfaces.ticketing import TicketingProvider
 from onboarding_agent.adapters.interfaces.llm import (
     LLMError,
     LLMProvider,
@@ -104,6 +105,7 @@ class Agent:
         hr: HRProvider,
         onboarding: OnboardingService,
         email: EmailProvider,
+        ticketing: TicketingProvider,
         search: PolicySearch,
         action_log: ActionLogStore,
         clock: Callable[[], datetime] = _utc_now,
@@ -115,6 +117,7 @@ class Agent:
         self._hr = hr
         self._onboarding = onboarding
         self._email = email
+        self._ticketing = ticketing
         self._search = search
         self._action_log = action_log
         self._clock = clock
@@ -307,7 +310,7 @@ class Agent:
             raise _Unavailable(NOT_IN_HR, retryable=False)
         return ToolContext(
             employee=employee, company=self._company, onboarding=self._onboarding, hr=self._hr,
-            email=self._email, search=self._search, citations=conversation.citations, clock=self._clock,
+            email=self._email, ticketing=self._ticketing, search=self._search, citations=conversation.citations, clock=self._clock,
         )
 
     async def _turn_context(self, ctx: ToolContext) -> str:

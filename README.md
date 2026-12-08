@@ -12,7 +12,7 @@ A personal AI agent that a company runs on its own infrastructure. Every employe
 cp .env.example .env   # fill in keys (only needed from component 5 on)
 uv sync
 uv run pytest                                      # unit tests, fully offline
-uv run python -m onboarding_agent.check_config     # validate config/company.yaml + config/blueprint.yaml
+uv run python -m onboarding_agent.check_config     # validate config/company.yaml, blueprint.yaml, service_desk.yaml
 ```
 
 Policy search (component 3) also needs MongoDB and Ollama running locally:
@@ -138,7 +138,8 @@ onboarding-agent/
 ├── CLAUDE.md                     # principles + conventions for future sessions
 ├── config/                       # company-editable config (demo company: Larkspur Analytics)
 │   ├── company.yaml              #   connectors, LLM, escalation, rules, persona, progression
-│   └── blueprint.yaml            #   onboarding blueprint (11 tasks, all three modes)
+│   ├── blueprint.yaml            #   onboarding blueprint (11 tasks, all three modes)
+│   └── service_desk.yaml         #   requests the agent may raise (apps, security groups, hardware); owned by IT
 ├── src/onboarding_agent/
 │   ├── models/                   # [1] Pydantic domain + config models, one sub-package per feature
 │   │   ├── core/                 #   shared by several features
@@ -153,6 +154,7 @@ onboarding-agent/
 │   │   ├── agent/                #   events.py: typed events a turn produces; action_log.py: org-owned log of writes;
 │   │   │                         #   conversation.py: history + pending confirmation (user-owned); citations.py: [P1] refs
 │   │   ├── policies/policy.py    #   PolicyDocument (re-upload replaces; no versions in v1)
+│   │   ├── service_desk/catalog.py # request types and their options (from service_desk.yaml)
 │   │   ├── persona/              #   persona.py: Persona, limits, overrides; memory.py: user memory (user-owned)
 │   │   └── progression/progression.py # XP rules and levels (config)
 │   ├── agent/                    # [5] agent core
@@ -170,6 +172,7 @@ onboarding-agent/
 │   │       ├── plan.py           #     get_my_plan, complete_task
 │   │       ├── hr.py             #     get_leave_balance, update_my_details (schema built from config)
 │   │       ├── escalate.py       #     escalate (email, with HR's manual-contact fallback)
+│   │       ├── service_desk.py   #     raise_service_request (schema from the catalogue), get_my_requests
 │   │       └── catalog.py        #     the tools offered, built from config
 │   ├── onboarding/               # [4] onboarding engine
 │   │   ├── plan.py               #   pure logic: build a plan, blocked, complete/skip, handoffs, reschedule
@@ -282,6 +285,7 @@ Later phases add `api/`, `web/` and `eval/`.
 | **Tools run in-process, not through MCP servers** (each tool: name, JSON input schema, Pydantic input model, read/write flag) | MCP would add a dependency, extra processes and a harder problem: getting the signed-in employee's id to a separate server without the model being able to influence it. Nothing outside the app calls our tools in v1. The shapes match MCP's, so a thin MCP layer can expose them later without a rewrite (TODO.md). |
 | **Two kinds of tool: direct (runs at once) and confirmed (`propose` describes the change, `execute` runs it after the employee accepts and checks everything again)** | The employee may answer much later; by then HR may have finished the task. `propose` never changes anything, so a declined or abandoned confirmation leaves no trace except its action-log entry. |
 | **One tool per connector action, with an optional task link: `update_my_details(values, task_id?)`** | Its input schema is built from config (only the HR adapter's `writable_fields`, typed from the company's custom fields, e.g. T-shirt size XS–XXL), so the model knows exactly what it can set and a new writable field needs no code. With `task_id` it also finishes that `agent_does` task, only after HR accepted the change and only if every field the task asks for was given. A generic `do_task` couldn't tell the model which values a task needs. `HRProvider` gained a `writable_fields` property for this. |
+| **Each tool decides whether it's offered (`Tool.from_setup(setup) -> tool or None`); `catalog.py` only lists them** | The rule "only offer `update_my_details` if something is writable" belongs with that tool, not in a growing chain of `if`s. Setup arrives as one `ToolSetup` object, so a tool needing new config adds a field, not a parameter on every caller. The list is written by hand (no auto-registration), so one file shows everything the model can do; a test fails if a tool class is missing from it. |
 | **`complete_task` needs no confirmation** | It records the employee's own "I've done it", is announced straight away, and only covers tasks the employee may tick off; the plan logic refuses the rest. A confirmation on every "done" would slow down the main onboarding flow. |
 | **`search_policies` shows passages and references, never scores; an outage is an error, not "no results"** | Scores don't separate relevant from irrelevant (component 3), so the model must judge the text. "I couldn't search" and "no policy covers this" lead to different answers. |
 | **The per-turn context note is the first part of the employee's message, stored in the history as sent** | Our `ChatMessage` has no system role, and storing exactly what was sent keeps every call's start identical (caching). Old notes stay in the history; the newest one wins ("it replaces any earlier version"). The transcript shown to the employee leaves them out. |
@@ -291,6 +295,16 @@ Later phases add `api/`, `web/` and `eval/`.
 | **At most 8 model calls per turn** | A confused model can't loop (and spend) forever; the employee is asked to split the question. |
 | **Conversations: one MongoDB document each, version-checked; every read takes the employee id** | Privacy is enforced by the data layer: there's no method that reads another employee's conversations. The version check stops two tabs overwriting each other. |
 | **Employee-written text (personality notes, a renamed agent's name) is quoted as a JSON string** | Escaped quotes and newlines mean it can't break out and pose as a rule. |
+
+### Service desk requests
+
+| Decision | Why |
+|---|---|
+| **One tool, `raise_service_request`, for every kind of request; the kinds live in `config/service_desk.yaml`** | Software access, a hardware fault and a building pass are the same action: a ticket in the service desk. A tool per kind would mean code for every new kind. Its own file because the service desk team owns it, not HR. |
+| **Each request type names one specific thing from a fixed list** (the application, the security group, the hardware problem); free text only goes in the details | Tickets arrive in a shape IT already triages, and the agent can't raise tickets about anything else. The input schema is built from the file, so a name outside it fails before the employee is asked. Conditions (same as blueprint tasks) limit a type or one option to some employees; a refusal names what they *can* request. |
+| **Not part of the onboarding plan** | A request is raised whenever the employee asks for one. It doesn't add, finish or change a task. |
+| **`get_my_requests` asks the service desk, by the employee's work email** | Only the desk knows whether a ticket is still open, so we keep no copy that could go stale. It also shows handoffs opened for the employee (the laptop). `TicketingProvider` gained `list_tickets_for(requester_email)`, and `Ticket` gained `created_at`. Without a work email the agent neither raises nor lists tickets. |
+| **Confirmed like `escalate`; the action log records the desk as recipient, never the details** | The ticket shares what the employee wrote outside the conversation, so they approve the exact ticket. HR sees that a request was raised, not what it was about. |
 
 ## Build plan
 

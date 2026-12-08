@@ -12,6 +12,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Proposal: deployment config (connectors, LLM, timezone) stays in files + env vars; HR content (blueprint, policies, persona, custom fields, progression, company rules) moves to MongoDB, edited in the admin console, with YAML only as demo seed / import-export.
   Also: validation should return structured `(path, message)` problems instead of sentences so the console can highlight fields.
   Matters from: onboarding engine / admin console.
+  Same question for `service_desk.yaml` (owned by IT): today a change needs an app restart, like every config file.
 
 - **No allowed-value list for standard attributes.**
   Found reviewing `common.py` / conditions.
@@ -82,6 +83,16 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 - **A turn whose save conflicts has already done its work.**
   Found building the CLI (component 5). Tools run during the turn, the conversation is saved after it. If another turn (a second tab) saved first, this turn's messages are dropped, though its actions happened (the action log and plan events still record them). The CLI reloads the latest version and says so.
   Option: a per-conversation lock in the chat API (single instance), or refuse a second turn while one is running. Matters from: chat API.
+
+- **The whole service desk catalogue is in the tool schema.**
+  Found building `raise_service_request`. Every request type and option is written into the tool's input schema, which goes with every model call (cached, but it grows the prompt). Fine for the demo's ~20 options; a real catalogue of hundreds of applications would be too much.
+  Option: a `find_service_options(request_type, search)` lookup tool, with `item` checked in `propose` instead of by the schema.
+  Matters from: the first real catalogue.
+
+- **Service desk tickets are found by work email.**
+  Found building `get_my_requests`. The service desk is asked for tickets whose requester email matches the employee's, so if HR changes their email, older tickets disappear from "my requests". Jira identifies reporters by account id, not email.
+  Option: the Jira adapter resolves the email to an account once and searches by that; or store the employee's ticket ids ourselves (org-owned).
+  Matters from: Jira adapter (component 10).
 
 - **Changing filterable attributes rebuilds the search index.**
   Found building `policies/store.py`.
@@ -170,6 +181,10 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   - expose our tools through a thin MCP server so other MCP clients (another internal agent) can use them. The employee id must come from the connection's authentication, never from tool input;
   - an MCP client in the core, so a company can plug in MCP servers it already runs (IT assets, wiki). Their read/write hints can't be trusted, so the company would mark which tools need confirmation in config.
   Needs the `mcp` package (dependency approval).
+
+- **Let HR switch tools off.**
+  Found reworking `agent/tools/catalog.py`. Tools are offered or left out only by connectors and config files (no ticketing → no service desk tools). A company may also want to turn one off on purpose, e.g. no escalation emails, or no service desk requests while the desk is being migrated.
+  Option: `disabled_tools: [escalate]` in `company.yaml`, checked against the names in `TOOLS` (a typo fails at load) and applied in `build_tools`; a tool's own `from_setup` stays as it is.
 
 - **Escalation routing by topic.**
   Found reviewing `company.py`. There's one `escalation` contact for everything, so a laptop question and a payroll question both go to the People Team. Routing by topic (IT → IT Service Desk, pay → Payroll) would be a natural next step.

@@ -41,4 +41,5 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
 - Component 5 (agent core) — implemented, awaiting review. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 9.
 - Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — implemented, awaiting review. Laptop handoffs open real tickets; resolve them with `onboarding_agent.demo_desk.cli`. Part of making the demo's tasks more varied before component 6.
+- Service desk requests (`config/service_desk.yaml`, owned by IT; tools `raise_service_request` and `get_my_requests`) — implemented, awaiting review. Not part of the onboarding plan.
 - Next: component 6 (chat API).

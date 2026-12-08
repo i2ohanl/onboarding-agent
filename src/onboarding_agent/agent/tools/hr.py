@@ -27,6 +27,7 @@ from onboarding_agent.agent.tools.base import (
     ToolContext,
     ToolInput,
     ToolRefused,
+    ToolSetup,
 )
 from onboarding_agent.agent.tools.plan import load_plan
 from onboarding_agent.models.agent.events import ConfirmationDetail
@@ -111,6 +112,13 @@ class UpdateMyDetails(ConfirmedTool):
             values=(values, Field(description="Only the fields to change")),
             task_id=(str | None, Field(default=None, pattern=TASK_ID, description="Task to finish, from get_my_plan")),
         )
+
+    @classmethod
+    def from_setup(cls, setup: ToolSetup) -> UpdateMyDetails | None:
+        """Left out when the HR adapter can write nothing (no ``writable_fields``, or HR not connected)."""
+        if not setup.hr.writable_fields:
+            return None
+        return cls(setup.hr.writable_fields, setup.company.custom_fields)
 
     @property
     def input_model(self) -> type[BaseModel]:

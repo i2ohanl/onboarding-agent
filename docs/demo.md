@@ -51,6 +51,12 @@ Prompts for step 3:
 - "My t-shirt size is M and I'm vegetarian. Can you save those?" A **confirmation** appears; answer `y`.
 - "How much annual leave do I get?" An answer with **citations** to the policy.
 
+**Service desk requests** (same chat, after step 5):
+
+- "Can I get access to Salesforce? I need it to look at client accounts." A **confirmation** shows the ticket; answer `y`. Then in the IT terminal, `demo_desk.cli list` shows it.
+- "Can I join the production database group?" Wren says no and offers what Priya *can* join: that group is for engineers only (`config/service_desk.yaml`).
+- "What tickets do I have open?" Wren lists the laptop ticket and the Salesforce request, with their status from the service desk.
+
 **Optional contrast:** run `create HR-EMP-00003` and chat as Sam, an Austin contractor. His plan has the I-9 and contractor-agreement tasks instead, and policy answers are filtered to him ("Contractors don't receive paid leave"). Same code; the config decides.
 
 ## HR uploads a policy

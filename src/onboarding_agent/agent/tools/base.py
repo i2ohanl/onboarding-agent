@@ -24,7 +24,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -32,11 +32,13 @@ from onboarding_agent.adapters.base import ActionResult
 from onboarding_agent.adapters.interfaces.email import EmailProvider
 from onboarding_agent.adapters.interfaces.hr import HRProvider
 from onboarding_agent.adapters.interfaces.llm import ToolSpec
+from onboarding_agent.adapters.interfaces.ticketing import TicketingProvider
 from onboarding_agent.models.agent.citations import CitationRegistry
 from onboarding_agent.models.agent.events import ConfirmationDetail
 from onboarding_agent.models.company.company import CompanyConfig
 from onboarding_agent.models.core.employee import Employee
 from onboarding_agent.models.policies.policy import PolicyHit
+from onboarding_agent.models.service_desk.catalog import ServiceDeskCatalog
 from onboarding_agent.onboarding.due import today_in
 from onboarding_agent.onboarding.service import OnboardingService
 
@@ -54,6 +56,7 @@ class ToolContext:
     onboarding: OnboardingService
     hr: HRProvider
     email: EmailProvider
+    ticketing: TicketingProvider
     search: PolicySearch
     citations: CitationRegistry  # the conversation's [P1]... references
     clock: Callable[[], datetime]
@@ -61,6 +64,19 @@ class ToolContext:
     @property
     def today(self) -> date:
         return today_in(self.company.timezone, self.clock())
+
+
+@dataclass(frozen=True)
+class ToolSetup:
+    """What a tool may look at, once at startup, to decide whether it's offered and how it's built.
+
+    One object rather than parameters, so a tool that needs a new kind of setup
+    adds a field here instead of changing ``build_tools`` and every caller.
+    """
+
+    company: CompanyConfig
+    hr: HRProvider
+    service_desk: ServiceDeskCatalog | None = None  # None: the company has no config/service_desk.yaml
 
 
 class ToolRefused(Exception):
@@ -95,6 +111,13 @@ class Tool(ABC):
     @abstractmethod
     def input_model(self) -> type[BaseModel]:
         """A property, not a class attribute, so a tool can build it from config."""
+
+    @classmethod
+    def from_setup(cls, setup: ToolSetup) -> Self | None:
+        """Build the tool, or None to leave it out. Offering a tool that can only fail would make
+        the model promise things it can't do, so a tool that needs a connector or config checks
+        for it here. The default suits tools that need nothing at startup."""
+        return cls()
 
     def spec(self) -> ToolSpec:
         return ToolSpec(name=self.name, description=self.description, input_schema=json_schema(self.input_model))

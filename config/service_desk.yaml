@@ -1,0 +1,79 @@
+# Service desk catalogue: the requests the onboarding agent may raise with the
+# service desk for an employee, after the employee confirms the ticket.
+# Owned by the IT Service Desk team. Check it with:
+#   uv run python -m onboarding_agent.check_config
+#
+# Each request type names one specific thing from its `options` (the application,
+# the security group, the hardware problem); anything else the employee says goes
+# in the ticket's details. If nothing here fits, the agent won't raise a ticket.
+#
+#   description: when to use this type; the agent picks a type from it
+#   item_label:  what an option is, as the agent says it ("Application")
+#   category / priority: sent to the service desk with the ticket
+#   conditions:  who may ask (same keys as blueprint conditions), on a type or an option
+#
+# The agent only raises these when the ticketing connector is on (company.yaml).
+
+desk_name: IT Service Desk
+
+request_types:
+  - id: application-access
+    name: Access to an application
+    description: The employee needs an account in, or access to, a business application.
+    item_label: Application
+    category: access
+    options:
+      - name: Salesforce
+        description: Customer accounts, contacts and deals
+      - name: Tableau
+        description: Dashboards and reports
+      - name: GitHub
+        description: Source code and code review
+      - name: Figma
+        description: Design files and prototypes
+      - name: Jira
+        description: Project and issue tracking
+
+  - id: security-group-access
+    name: Membership of a security group
+    description: >-
+      The employee needs to join a security group that grants access to shared
+      drives, the VPN or data systems.
+    item_label: Security group
+    category: access
+    options:
+      - name: VPN users
+        description: Connect to the office network from outside
+      - name: Analytics shared drive
+        description: The analytics team's shared files
+      - name: Production database (read-only)
+        description: Read access to production data
+        conditions:
+          role: [Data Engineer, Software Engineer]
+
+  - id: hardware-problem
+    name: Hardware problem
+    description: Something is wrong with the employee's laptop or other work equipment.
+    item_label: Problem
+    category: hardware
+    priority: high
+    options:
+      - name: Laptop won't turn on or charge
+      - name: Screen or display fault
+      - name: Keyboard or trackpad fault
+      - name: Laptop is very slow or keeps crashing
+      - name: Monitor, dock or other accessory fault
+      - name: Something else
+        description: Any other hardware fault; describe it in the details
+
+  - id: building-pass
+    name: Building pass
+    description: The employee's building pass is lost, not working or not yet issued.
+    item_label: Issue
+    category: facilities
+    conditions:
+      location: [London]
+    options:
+      - name: Pass not issued yet
+      - name: Pass lost
+      - name: Pass doesn't open a door I need
