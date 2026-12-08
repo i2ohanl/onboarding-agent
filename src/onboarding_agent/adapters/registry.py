@@ -57,7 +57,7 @@ HR_ADAPTERS: dict[str, AdapterSpec] = {
     "yaml": AdapterSpec(YamlHRSettings, YamlHRProvider.from_config),  # demo / local development
 }
 TICKETING_ADAPTERS: dict[str, AdapterSpec] = {
-    "file": AdapterSpec(FileTicketingSettings, FileTicketingProvider.from_config),  # demo; "jira" in component 10
+    "file": AdapterSpec(FileTicketingSettings, FileTicketingProvider.from_config),  # demo; "jira" in component 11
 }
 EMAIL_ADAPTERS: dict[str, AdapterSpec] = {}  # out of scope for v1
 CALENDAR_ADAPTERS: dict[str, AdapterSpec] = {}  # out of scope for v1

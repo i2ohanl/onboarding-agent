@@ -123,7 +123,7 @@ class Agent:
         self._clock = clock
         self._max_rounds = max_rounds
         self._specs = [t.spec() for t in tools.values()]
-        # Baseline persona for now; per-employee overrides arrive with persona + user memory (component 9).
+        # Baseline persona for now; per-employee overrides arrive with persona + user memory (component 10).
         self.persona = resolve_persona(company.persona, company.persona_limits, company.avatars, None)
         self._system = system_prompt(company, self.persona)
 
@@ -226,7 +226,7 @@ class Agent:
                 if len(conversation.citations.refs) > passages_before and not numbers:
                     # Policy search found passages this turn, yet the answer cites none: either it
                     # rightly found them irrelevant, or it answered without saying where from.
-                    # Logged for now; the evaluation set (component 13) checks it properly.
+                    # Logged for now; the evaluation set (component 14) checks it properly.
                     log.info("answer for %s cites none of the passages found this turn", ctx.employee.id)
                 yield TurnEnd(reason="complete")
                 return

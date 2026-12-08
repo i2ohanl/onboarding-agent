@@ -211,10 +211,11 @@ onboarding-agent/
 │   ├── demo_reset.sh             #   wipe local MongoDB + demo tickets, bring it back up, re-ingest policies
 │   └── demo_desk.py              #   play IT: list / show / resolve tickets in the file-backed desk
 ├── docs/demo.md                  # how to run the demo for an audience
+├── docs/towards-a-personal-assistant.md # exploration: agenda, authority ladder, learning by watching
 ├── seed/policies/                # demo policies (Markdown) + policies.yaml manifest with audiences
 ├── seed/showcase/                # a Word policy HR uploads live in the demo (not loaded by the reset)
 ├── seed/employees.yaml           # demo employees for the YAML HR adapter (the demo's HR system)
-├── docker-compose.yml            # local MongoDB (atlas-local, pinned); component 12 adds the rest
+├── docker-compose.yml            # local MongoDB (atlas-local, pinned); component 13 adds the rest
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
@@ -311,20 +312,30 @@ Later phases add `api/`, `web/` and `eval/`.
 
 ## Build plan
 
+Where this could go beyond onboarding (exploration, not planned): [docs/towards-a-personal-assistant.md](docs/towards-a-personal-assistant.md).
+
 1. ✅ Core models and validation
 2. ✅ Adapter layer (HR/Ticketing/LLM interfaces, Frappe HR, Anthropic, email/calendar/ticketing stubs)
 3. ✅ Policy ingestion and search (PDF/DOCX/MD → chunk → embed → MongoDB vector search)
 4. ✅ Onboarding engine (plan instantiation, state, HR sync, due status, domain events; reminders deferred, see TODO.md)
 5. ✅ Agent core (tool loop, prompt assembly, confirmations, action log, conversation storage, CLI chat)
    - Policy answers: the agent judges whether the retrieved passages actually answer the question (no score cut-off: relevant and irrelevant passages score in the same range). If they look weak, it searches again with rephrased wording ("holiday" → "paid leave / time off") before saying "I don't know" and escalating. Found in component 3: the same question ranked the right passage 1st or 4th depending on wording.
-6. Chat API (SSE typed events)
-7. Employee web app (PWA)
-8. HR admin console
-9. Persona + user memory
-10. Jira adapter
-11. Progression
-12. Docker Compose packaging
-13. Evaluation set (15–20 HR questions, incl. escalations)
+6. Initiative: the agent speaks first (design parked 2026-12-09, not started)
+   - Why: the agent already perceives (connectors, policy search), acts (tools + confirmations) and will remember (component 10). Initiative is the missing primitive between a chatbot you visit and an assistant that works for you.
+   - Pipeline: **trigger → decide → speak → deliver.**
+     - *Triggers* produce a signal (employee, kind, de-duplication key, facts) from stored domain events (polled from a saved position, no message broker) or time (task due soon, HR date fields such as visa expiry).
+     - *Decide*: rules decide whether to speak, the LLM only decides how. The rules are typed trigger kinds in config (`extra="forbid"`), with each delivered key recorded and a cooldown so nothing repeats.
+     - *Speak*: the runner adds a "from the system, not the employee" note as a user-side message (the existing context-note mechanism), and the agent runs its normal tool loop. It may propose changes, never make them without confirmation.
+     - *Deliver*: start **pull-based**. When a conversation opens, the agent catches the employee up on what changed since their last visit. No scheduler, push channel or chat API needed. Push (unread messages, email) comes later and needs the chat API and a scheduler.
+   - Open questions: who owns the delivery log (user or org data); whether the employee can mute initiative (a user-owned preference, ties in with component 10).
+7. Chat API (SSE typed events)
+8. Employee web app (PWA)
+9. HR admin console
+10. Persona + user memory
+11. Jira adapter
+12. Progression
+13. Docker Compose packaging
+14. Evaluation set (15–20 HR questions, incl. escalations)
 
 ## Open questions for review
 

@@ -15,7 +15,7 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 7. **Client-agnostic agent.** Chat is exposed as a stream of typed events (SSE), not raw markdown. Answer text stays "speakable": citations go in `citation` events, confirmations are protocol events with explicit accept/reject.
 
 ## Scope boundary
-- In scope (v1): the 13 components listed in README.md → "Build plan".
+- In scope (v1): the 14 components listed in README.md → "Build plan".
 - **Out of scope:** voice client, real email/calendar integrations (stubs only), Teams/Slack, any feature beyond onboarding + HR FAQ. Do not scaffold them beyond the existing stub interfaces.
 - **Ask before adding any dependency or service** not already in `pyproject.toml` / the stack list in README.md.
 
@@ -39,7 +39,7 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - Component 3 (policy ingestion + search) — done and reviewed. Embeddings: Ollama `qwen3-embedding:4b` (native on the dev Mac for GPU); MongoDB `mongodb-atlas-local` via `docker-compose.yml`.
 - Component 4 (onboarding engine) — done and reviewed. Demo HR is the YAML adapter (`seed/employees.yaml`); try it with `onboarding_agent.onboarding.cli`.
 - Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
-- Component 5 (agent core) — done and reviewed. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 9.
-- Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — implemented, awaiting review. Laptop handoffs open real tickets; resolve them with `scripts/demo_desk.py`. Part of making the demo's tasks more varied before component 6.
-- Service desk requests (`config/service_desk.yaml`, owned by IT; tools `raise_service_request` and `get_my_requests`) — implemented, awaiting review. Not part of the onboarding plan.
-- Next: component 6 (chat API).
+- Component 5 (agent core) — done and reviewed. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 10.
+- Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — done and reviewed. Laptop handoffs open real tickets; resolve them with `scripts/demo_desk.py`. Part of making the demo's tasks more varied before the chat API.
+- Service desk requests (`config/service_desk.yaml`, owned by IT; tools `raise_service_request` and `get_my_requests`) — done and reviewed. Not part of the onboarding plan.
+- Next: component 6 (initiative: the agent speaks first), design parked in README → Build plan. Then component 7 (chat API); its steps and decisions were drafted on 2026-12-09 but not agreed.

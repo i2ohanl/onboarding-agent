@@ -9,7 +9,7 @@ ANTHROPIC_API_KEY; HR must have created the employee's plan first
 (``onboarding.cli create``) for the onboarding tools to have anything to do.
 
 This file only renders events and reads input: everything the agent does is in
-the core, so the chat API (component 6) gives the same behaviour.
+the core, so the chat API (component 7) gives the same behaviour.
 """
 
 from __future__ import annotations

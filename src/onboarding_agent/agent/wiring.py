@@ -1,6 +1,6 @@
 """Builds a ready-to-use agent from config: adapters, MongoDB stores, tools.
 
-Shared by every client (the CLI now, the chat API in component 6), so they all
+Shared by every client (the CLI now, the chat API in component 7), so they all
 run the same agent the same way. Everything opened here is closed on exit.
 """
 

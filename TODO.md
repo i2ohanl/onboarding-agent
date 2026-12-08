@@ -58,7 +58,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   Found trying the demo policies (component 3).
   For "How much holiday do I get?", an Austin contractor's right answer (Contractor Guide → Time off, "Contractors don't receive paid leave") ranks 4th, below unrelated remote-work passages; for "Do I get paid time off?" it ranks 1st. Scores also don't separate relevant from irrelevant well (≈0.71–0.76 for both here), so a fixed score cut-off for "I don't know" won't work.
   Planned (README → Build plan, component 5): the agent judges relevance and searches again with rephrased wording.
-  Still open: compare `qwen3-embedding:8b`; add keyword search alongside vectors for exact terms ("I-9", "P45"). Decide with the evaluation set (component 13).
+  Still open: compare `qwen3-embedding:8b`; add keyword search alongside vectors for exact terms ("I-9", "P45"). Decide with the evaluation set (component 14).
 
 - **A finished task can't be reopened.**
   Found building `onboarding/plan.py`. Done and skipped are final, even for HR, so a task marked done by mistake stays done. Reopening needs a `task_reopened` event and progression subtracting the earlier completion, otherwise completing it again would count XP twice.
@@ -74,7 +74,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
   - two refreshes of the same plan at once (the web app and the agent loading it together) both see the handoff as ready and both create a ticket; only one is recorded, the other is orphaned in the service desk. More likely than the crash case.
   Accepted for the POC (decided building the onboarding service): the worst case is IT closing a duplicate.
   Options: save "handoff starting" before calling the service desk (the version check lets only one refresh claim it) and flag stuck ones to HR instead of retrying; a per-employee lock in the service (single app instance only); or, per ticketing adapter, tag tickets with our own reference (employee + task id) and look it up before creating a new one.
-  Matters from: Jira adapter (component 10), when tickets are really created. The demo desk (`file_ticketing.py`) already creates them, but a duplicate there only costs a demo `resolve`.
+  Matters from: Jira adapter (component 11), when tickets are really created. The demo desk (`file_ticketing.py`) already creates them, but a duplicate there only costs a demo `resolve`.
 
 - **Conversations grow without limit.**
   Found building conversation storage (component 5). Every turn sends the whole history, so long conversations cost more per message and slow down, and one MongoDB document is capped at 16 MB. Old context notes and tool results stay in it too.
@@ -92,7 +92,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 - **Service desk tickets are found by work email.**
   Found building `get_my_requests`. The service desk is asked for tickets whose requester email matches the employee's, so if HR changes their email, older tickets disappear from "my requests". Jira identifies reporters by account id, not email.
   Option: the Jira adapter resolves the email to an account once and searches by that; or store the employee's ticket ids ourselves (org-owned).
-  Matters from: Jira adapter (component 10).
+  Matters from: Jira adapter (component 11).
 
 - **Changing filterable attributes rebuilds the search index.**
   Found building `policies/store.py`.
@@ -174,7 +174,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 
 - **Deadline reminders.**
   Decided planning component 4: not needed for the MVP. The engine works out each task's due status (upcoming / due today / overdue) from today's date whenever the plan is loaded, so the agent can answer "what's due?", but nobody is reminded proactively.
-  Future improvement: the agent raises due-soon and overdue tasks when a chat opens, and the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); a "due soon" status with its window as a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
+  Now planned: the agent raising due-soon and overdue tasks when a chat opens is part of component 6 (initiative, README → Build plan). Still deferred: the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); a "due soon" status with its window as a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
 
 - **MCP.**
   Decided planning component 5: tools run in-process in v1 (README → component 5 decisions). Two later uses:

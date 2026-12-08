@@ -9,7 +9,7 @@ The employee comes from the caller (the agent core takes it from the signed-in
 session, never from the model's tool input; see TODO.md). Deciding whether the
 hits actually answer the question, and saying "I don't know" when they don't,
 is the agent core's job; ``min_score`` is only a coarse cut-off until the
-evaluation set (component 13) gives us a calibrated one.
+evaluation set (component 14) gives us a calibrated one.
 """
 
 from __future__ import annotations

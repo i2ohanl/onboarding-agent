@@ -65,7 +65,7 @@ connectors:
   #     api_secret: FRAPPE_API_SECRET
   ticketing:
     # Demo service desk: tickets go in a local JSON file; play IT with
-    # `uv run python scripts/demo_desk.py`. Jira arrives in component 10.
+    # `uv run python scripts/demo_desk.py`. Jira arrives in component 11.
     enabled: true
     adapter: file
     settings:

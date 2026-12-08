@@ -1,4 +1,4 @@
-# Local services for development. Component 12 adds the app, web client and Ollama.
+# Local services for development. Component 13 adds the app, web client and Ollama.
 #
 #   docker compose up -d      # first run downloads the image (~2 GB)
 #   docker compose ps         # wait for "healthy": search is ready, not just started

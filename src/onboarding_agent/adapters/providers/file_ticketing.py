@@ -1,6 +1,6 @@
 """File-backed demo service desk: tickets kept in a JSON file, for demos and local development.
 
-Jira arrives in component 10. Until then this lets the demo show a real
+Jira arrives in component 11. Until then this lets the demo show a real
 handoff: the engine opens a ticket for ``laptop-setup``, "IT" resolves it with
 ``scripts/demo_desk.py``, and the task completes itself on the next
 refresh. Switching to Jira is a config change, not a code change.
