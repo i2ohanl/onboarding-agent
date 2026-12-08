@@ -1,8 +1,8 @@
 """Play IT: see and resolve the tickets the onboarding engine opened in the demo service desk.
 
-    uv run python -m onboarding_agent.demo_desk.cli list            # open tickets (--all for resolved too)
-    uv run python -m onboarding_agent.demo_desk.cli show DESK-1
-    uv run python -m onboarding_agent.demo_desk.cli resolve DESK-1
+    uv run python scripts/demo_desk.py list            # open tickets (--all for resolved too)
+    uv run python scripts/demo_desk.py show DESK-1
+    uv run python scripts/demo_desk.py resolve DESK-1
 
 Works only when ``company.yaml`` uses the ``file`` ticketing adapter. A resolved
 ticket completes its onboarding task the next time the plan is read (the

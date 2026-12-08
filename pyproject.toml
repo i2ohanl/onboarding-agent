@@ -29,6 +29,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Demo scripts (scripts/demo_desk.py) aren't part of the package; this lets their tests import them.
+pythonpath = ["scripts"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # Integration tests talk to local services (MongoDB, Ollama); run them with: uv run pytest -m integration

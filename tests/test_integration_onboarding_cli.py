@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from onboarding_agent.demo_desk import cli as desk_cli
+import demo_desk as desk_cli
 from onboarding_agent.onboarding import cli
 from onboarding_agent.storage.mongo import connect
 

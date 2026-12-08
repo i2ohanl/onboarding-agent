@@ -2,7 +2,7 @@
 
 Jira arrives in component 10. Until then this lets the demo show a real
 handoff: the engine opens a ticket for ``laptop-setup``, "IT" resolves it with
-``onboarding_agent.demo_desk.cli``, and the task completes itself on the next
+``scripts/demo_desk.py``, and the task completes itself on the next
 refresh. Switching to Jira is a config change, not a code change.
 
 Unlike the YAML HR adapter, it writes its file: tickets are created by the app

@@ -38,9 +38,9 @@ Open three terminals in the repo root: **HR**, **IT** and **Priya**.
 | # | Terminal | Command | What to point out |
 |---|---|---|---|
 | 1 | HR | `uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001` | A plan built from the blueprint for a London full-timer. The laptop ticket opens itself. |
-| 2 | IT | `uv run python -m onboarding_agent.demo_desk.cli list`, then `... show DESK-1` | The ticket that landed in the service desk, with who it's for and when it's needed. |
+| 2 | IT | `uv run python scripts/demo_desk.py list`, then `... show DESK-1` | The ticket that landed in the service desk, with who it's for and when it's needed. |
 | 3 | Priya | `uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new` | See the prompts below. |
-| 4 | IT | `uv run python -m onboarding_agent.demo_desk.cli resolve DESK-1` | IT closes the ticket. |
+| 4 | IT | `uv run python scripts/demo_desk.py resolve DESK-1` | IT closes the ticket. |
 | 5 | Priya | (same chat) "Is my laptop sorted yet? What's still pending?" | Wren sees the task is now done; nobody told her. |
 | 6 | HR | `uv run python -m onboarding_agent.onboarding.cli show HR-EMP-00001`, then `... events HR-EMP-00001` | Three tasks done by three different routes (employee, agent, system), plus the audit trail. |
 
@@ -53,7 +53,7 @@ Prompts for step 3:
 
 **Service desk requests** (same chat, after step 5):
 
-- "Can I get access to Salesforce? I need it to look at client accounts." A **confirmation** shows the ticket; answer `y`. Then in the IT terminal, `demo_desk.cli list` shows it.
+- "Can I get access to Salesforce? I need it to look at client accounts." A **confirmation** shows the ticket; answer `y`. Then in the IT terminal, `scripts/demo_desk.py list` shows it.
 - "Can I join the production database group?" Wren says no and offers what Priya *can* join: that group is for engineers only (`config/service_desk.yaml`).
 - "What tickets do I have open?" Wren lists the laptop ticket and the Salesforce request, with their status from the service desk.
 

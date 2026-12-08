@@ -55,6 +55,6 @@ cat <<'DONE'
 
 ✓ Demo reset. Next (see docs/demo.md):
   HR:     uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001
-  IT:     uv run python -m onboarding_agent.demo_desk.cli list
+  IT:     uv run python scripts/demo_desk.py list
   Priya:  uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new
 DONE

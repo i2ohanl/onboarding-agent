@@ -37,9 +37,9 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 ## Status
 - Components 1–2 (models + adapters) — done and reviewed.
 - Component 3 (policy ingestion + search) — done and reviewed. Embeddings: Ollama `qwen3-embedding:4b` (native on the dev Mac for GPU); MongoDB `mongodb-atlas-local` via `docker-compose.yml`.
-- Component 4 (onboarding engine) — implemented, awaiting review. Demo HR is the YAML adapter (`seed/employees.yaml`); try it with `onboarding_agent.onboarding.cli`.
+- Component 4 (onboarding engine) — done and reviewed. Demo HR is the YAML adapter (`seed/employees.yaml`); try it with `onboarding_agent.onboarding.cli`.
 - Integration tests (`uv run pytest -m integration`) talk to local MongoDB/Ollama only and are opt-in; the default run stays offline.
-- Component 5 (agent core) — implemented, awaiting review. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 9.
-- Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — implemented, awaiting review. Laptop handoffs open real tickets; resolve them with `onboarding_agent.demo_desk.cli`. Part of making the demo's tasks more varied before component 6.
+- Component 5 (agent core) — done and reviewed. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 9.
+- Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — implemented, awaiting review. Laptop handoffs open real tickets; resolve them with `scripts/demo_desk.py`. Part of making the demo's tasks more varied before component 6.
 - Service desk requests (`config/service_desk.yaml`, owned by IT; tools `raise_service_request` and `get_my_requests`) — implemented, awaiting review. Not part of the onboarding plan.
 - Next: component 6 (chat API).

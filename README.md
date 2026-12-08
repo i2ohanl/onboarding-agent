@@ -35,8 +35,8 @@ uv run python -m onboarding_agent.onboarding.cli skip HR-EMP-00001 read-handbook
 uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001       # what happened, who did it
 uv run python -m onboarding_agent.onboarding.cli list                      # every plan
 
-uv run python -m onboarding_agent.demo_desk.cli list                       # open tickets (--all for resolved too)
-uv run python -m onboarding_agent.demo_desk.cli resolve DESK-1             # IT resolves it; the next `show` marks laptop-setup done
+uv run python scripts/demo_desk.py list                                   # open tickets (--all for resolved too)
+uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; the next `show` marks laptop-setup done
 ```
 
 Chat with an employee's agent (component 5) needs MongoDB, Ollama with the policies ingested, a plan created as above, and `ANTHROPIC_API_KEY` in `.env`:
@@ -190,7 +190,6 @@ onboarding-agent/
 │   │   ├── ingest.py             #   validate → parse → chunk → embed → store
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
-│   ├── demo_desk/cli.py          # play IT in demos: list / show / resolve tickets in the file-backed desk
 │   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
 │   ├── utils/speech.py           # speakable text (lists, field names, dates); used by adapters and the agent
@@ -208,7 +207,9 @@ onboarding-agent/
 │       ├── wrappers/             #   same interface, adds behaviour on top of any adapter
 │       │   └── coercing_hr.py    #     custom fields → declared types, for every HR system
 │       └── registry.py           #   config → concrete adapters, wrappers applied
-├── scripts/demo_reset.sh         # wipe local MongoDB + demo tickets, bring it back up, re-ingest policies
+├── scripts/                      # demo tooling, not part of the product
+│   ├── demo_reset.sh             #   wipe local MongoDB + demo tickets, bring it back up, re-ingest policies
+│   └── demo_desk.py              #   play IT: list / show / resolve tickets in the file-backed desk
 ├── docs/demo.md                  # how to run the demo for an audience
 ├── seed/policies/                # demo policies (Markdown) + policies.yaml manifest with audiences
 ├── seed/showcase/                # a Word policy HR uploads live in the demo (not loaded by the reset)

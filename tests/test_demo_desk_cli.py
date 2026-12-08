@@ -5,7 +5,7 @@ import pytest
 
 from onboarding_agent.adapters.interfaces.ticketing import TicketRequest
 from onboarding_agent.adapters.providers.file_ticketing import FileTicketingProvider, FileTicketingSettings
-from onboarding_agent.demo_desk import cli
+import demo_desk as cli
 
 ROOT = Path(__file__).parent.parent
 
