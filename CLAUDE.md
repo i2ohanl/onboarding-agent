@@ -44,5 +44,5 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - Service desk requests (`config/service_desk.yaml`, owned by IT; tools `raise_service_request` and `get_my_requests`) — done and reviewed. Not part of the onboarding plan.
 - **Current work: the MVP plan in `TODO.md`** (from 2026-12-28): web pages instead of terminal commands, then deployment. It comes before the remaining components in `docs/build-plan.md`; component 6 (initiative) stays parked.
 - Web app (`api/`, FastAPI, plain HTML pages) — built: sign-in with one-time codes from HR (`accounts/`), an HR page that generates those codes and manages onboarding plans (`api/plans.py`), and the employee chat (streamed, component 7). Run it with `uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload`; create the first HR account with `onboarding_agent.onboarding.cli invite-hr <email>`.
-- Terminal commands are temporary: each is removed when a page replaces it (`invite-hr` stays; `events` stays until a page shows a plan's full history).
+- Terminal commands are temporary: each is removed when a page replaces it (`invite-hr` stays).
 - Next: finish the chat page (step 5 of the MVP plan).

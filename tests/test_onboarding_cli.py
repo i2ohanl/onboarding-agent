@@ -1,11 +1,9 @@
-import asyncio
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from accounts_helpers import NOW, InMemoryAccountStore
-from onboarding_helpers import FakeHR, FakeTicketing, InMemoryPlanStore
+from onboarding_helpers import FakeHR
 
 from onboarding_agent.accounts.invites import InviteService
 from onboarding_agent.adapters.providers.file_ticketing import FileTicketingProvider
@@ -13,13 +11,10 @@ from onboarding_agent.adapters.providers.yaml_hr import YamlHRProvider
 from onboarding_agent.adapters.registry import build_hr, build_ticketing
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.config_loader import ConfigError, load_yaml_model
-from onboarding_agent.models import Blueprint, CompanyConfig
-from onboarding_agent.models.core.actor import Actor, ActorKind
+from onboarding_agent.models import CompanyConfig
 from onboarding_agent.onboarding import cli
-from onboarding_agent.onboarding.service import OnboardingService
 
 ROOT = Path(__file__).parent.parent
-BLUEPRINT = load_yaml_model(ROOT / "config" / "blueprint.yaml", Blueprint)
 
 
 @pytest.fixture
@@ -28,22 +23,8 @@ def hr(london_employee):
 
 
 @pytest.fixture
-def service(hr):
-    return OnboardingService(
-        blueprint=BLUEPRINT, hr=hr, ticketing=FakeTicketing(), store=InMemoryPlanStore(), timezone="Europe/London",
-        clock=lambda: datetime(2026, 12, 2, 9, 0, tzinfo=UTC),
-    )
-
-
-@pytest.fixture
-def run(monkeypatch, service, capsys):
-    """Run the CLI against fakes; returns (exit code, stdout, stderr)."""
-
-    @asynccontextmanager
-    async def fake_open(config_dir):
-        yield service
-
-    monkeypatch.setattr(cli, "open_service", fake_open)
+def run(capsys):
+    """Run the CLI; returns (exit code, stdout, stderr)."""
 
     def run(*argv: str) -> tuple[int, str, str]:
         code = cli.main(list(argv))
@@ -51,13 +32,6 @@ def run(monkeypatch, service, capsys):
         return code, out.out, out.err
 
     return run
-
-
-def test_events(run, service):
-    asyncio.run(service.create_plan("HR-EMP-00001", Actor(kind=ActorKind.HR, id="anna@larkspur.example")))
-    code, out, _ = run("events", "HR-EMP-00001")
-    assert code == 0 and "plan_created" in out and "hr anna@larkspur.example" in out
-    assert "task_handed_off" in out and "ticket_id=IT-1" in out
 
 
 # ---- registry: just the adapters the CLI needs ----------------------------------

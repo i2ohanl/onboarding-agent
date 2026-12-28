@@ -96,6 +96,16 @@ async def test_a_plan_still_opens_when_the_hr_system_is_down(anna, hr):
     assert len(tasks(await anna.get(PLAN))) == 9
 
 
+async def test_the_history_says_what_happened_and_who_did_it(anna):
+    await start(anna)
+    await anna.post(f"{PLAN}/tasks/read-handbook/skip")
+    response = await anna.get(f"{PLAN}/events")
+    created, ticket, skipped = response.json()
+    assert created["type"] == "plan_created" and created["actor"] == {"kind": "hr", "id": ANNA}
+    assert ticket["type"] == "task_handed_off" and ticket["data"] == {"ticket_id": "IT-1"}
+    assert (skipped["type"], skipped["task_id"]) == ("task_skipped", "read-handbook")
+
+
 async def test_problems_are_explained(anna, hr):
     def said(response):
         return response.status_code, response.json()["detail"]
@@ -117,7 +127,8 @@ async def test_problems_are_explained(anna, hr):
 async def test_only_hr_can_use_plans(anna, service, cookie, status):
     await start(anna)
     anna.cookies = {"session": cookie}
-    for method, path in (("GET", "/api/plans"), ("GET", PLAN), ("POST", f"{PLAN}/tasks/welcome-chat/complete"),
+    for method, path in (("GET", "/api/plans"), ("GET", PLAN), ("GET", f"{PLAN}/events"),
+                         ("POST", f"{PLAN}/tasks/welcome-chat/complete"),
                          ("POST", f"{PLAN}/tasks/welcome-chat/skip")):
         assert (await anna.request(method, path)).status_code == status
     assert (await start(anna)).status_code == status

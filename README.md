@@ -158,19 +158,13 @@ Use the code at http://localhost:8000/set-password, then sign in. On the HR page
 
 - **Generate code** gives a sign-in code for an employee ID: it creates their account, or replaces a forgotten password. Employees land on the chat with their agent.
 - **Start onboarding** creates that employee's plan. The onboarding tasks in their chat need it.
-- **Onboarding plans** lists every plan. Open one to see its tasks (due, blocked, who handles them, problems), and mark a task done or skip it. Neither can be undone.
+- **Onboarding plans** lists every plan. Open one to see its tasks (due, blocked, who handles them, problems), and mark a task done or skip it. Neither can be undone. **History** under the plan shows everything that happened, and who did it.
 
 The demo's HR system is `seed/employees.yaml`, and its service desk is a JSON file (`var/demo-tickets.json`, gitignored): starting onboarding opens the laptop ticket there, and you play IT with the demo desk CLI:
 
 ```bash
 uv run python scripts/demo_desk.py list                                   # open tickets (--all for resolved too)
 uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; opening the plan again marks laptop-setup done
-```
-
-The full history of a plan (who did what, tickets opened, moved start dates) isn't on the page yet:
-
-```bash
-uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001
 ```
 
 You can also chat from the terminal, with the same requirements:

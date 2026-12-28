@@ -1,4 +1,4 @@
-"""The onboarding service: what the agent tools, the HR page's API and the CLI call.
+"""The onboarding service: what the agent tools and the HR page's API call.
 
 It connects the pieces: reads employees from the HR adapter, opens handoffs
 through the ticketing adapter, applies the pure plan logic (plan.py) and saves

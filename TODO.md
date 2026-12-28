@@ -47,8 +47,8 @@ One unit at a time, with a review after each.
    - [x] sign-in: FastAPI server, login and set-password pages, sign out, role checks (built 2026-12-29). The employee id always comes from the session.
 2. [x] **Chat API** (built 2026-12-29): stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
 3. [x] **Chat page** (built 2026-12-29), plain HTML: streaming answers, citations, confirm/decline cards.
-4. [x] **Onboarding plans on the HR page** (built 2026-12-29): start an employee's onboarding, view their plan, mark tasks done or skip them.
-   The commands it replaces are gone from `onboarding.cli`. `invite-hr` stays; so does `events`, because the page doesn't show a plan's full history. No route to conversations.
+4. [x] **Onboarding plans on the HR page** (built 2026-12-29): start an employee's onboarding, view their plan and its history, mark tasks done or skip them.
+   The commands it replaces are gone from `onboarding.cli`; only `invite-hr` stays. No route to conversations.
 5. [ ] **Finish the chat page (next):** keep sources on old answers after a reload (today they disappear), add the "my plan" panel, then remove the terminal chat (`agent.cli`).
 6. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
 7. [ ] **Policy upload on the HR page** (replaces `policies.cli`).

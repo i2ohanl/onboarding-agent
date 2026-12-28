@@ -49,7 +49,7 @@ Use the code at http://localhost:8000/set-password and sign in as Anna: that win
 | 3 | Priya | `uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new` | See the prompts below. |
 | 4 | IT | `uv run python scripts/demo_desk.py resolve DESK-1` | IT closes the ticket. |
 | 5 | Priya | (same chat) "Is my laptop sorted yet? What's still pending?" | Wren sees the task is now done; nobody told her. |
-| 6 | HR | Click **All plans**, then `HR-EMP-00001` | Three tasks done by three different routes (employee, agent, system), each with who did it and when. For the full audit trail, run `uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001` in a terminal. |
+| 6 | HR | Click **All plans**, then `HR-EMP-00001` | Three tasks done by three different routes (employee, agent, system), each with who did it and when. Open **History** for the full audit trail. |
 
 Prompts for step 3:
 

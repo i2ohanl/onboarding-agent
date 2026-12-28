@@ -17,6 +17,7 @@ from onboarding_agent.adapters.base import AdapterError
 from onboarding_agent.api.auth import HRUser
 from onboarding_agent.models.accounts.account import Account
 from onboarding_agent.models.core.actor import Actor, ActorKind
+from onboarding_agent.models.core.events import DomainEvent
 from onboarding_agent.onboarding.plan import PlanError
 from onboarding_agent.onboarding.service import OnboardingService
 from onboarding_agent.onboarding.store import PlanExistsError, PlanNotFoundError
@@ -51,6 +52,12 @@ async def create(body: NewPlan, account: HRUser, service: Service) -> PlanView:
 async def show(employee_id: str, account: HRUser, service: Service) -> PlanView:
     with _explained():
         return await _read(service, employee_id)
+
+
+@router.get("/{employee_id}/events")
+async def history(employee_id: str, account: HRUser, service: Service) -> list[DomainEvent]:
+    """Everything that has happened in the plan, oldest first."""
+    return await service.list_events(employee_id)
 
 
 @router.post("/{employee_id}/tasks/{task_id}/complete")

@@ -21,6 +21,8 @@
   li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: .7rem 0; border-top: 1px solid #ddd; }
   li > :first-child { flex: 1 1 18rem; }
   li button { font-size: .85rem; }
+  details { margin-bottom: 1.5rem; }
+  summary { cursor: pointer; }
   .small { font-size: .85rem; color: #555; }
   .small.bad { color: #b00020; }
 </style>
@@ -42,6 +44,10 @@
 <h2 id="heading"></h2>
 <div id="about" class="small"></div>
 <ul id="list"></ul>
+<details id="history" hidden>
+  <summary>History</summary>
+  <ul id="events"></ul>
+</details>
 <button id="sign-out">Sign out</button>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -89,6 +95,8 @@
     day: "numeric", month: "short", year: "numeric",
     timeZone: date.length === 10 ? "UTC" : undefined,  // a calendar date is the same day everywhere
   });
+  const by = ({ kind, id }) =>
+    ({ hr: `by ${id}`, employee: "by the employee", agent: "by the agent", system: "automatically" })[kind];
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   function add(parent, tag, text = "", className = "") {
@@ -101,6 +109,7 @@
 
   async function load() {
     const id = openPlan();
+    $("history").open = false;
     const answer = await call("GET", id ? planPath(id) : "/api/plans");
     if (id !== openPlan()) return;  // moved on while it was loading
     if (!answer) return clear();
@@ -111,6 +120,7 @@
     const id = openPlan();
     $("list").replaceChildren();
     $("about").replaceChildren();
+    $("history").hidden = true;
     $("heading").textContent = id ? `Plan for ${id}` : "Onboarding plans";
     if (id) add($("about"), "a", "All plans").href = "#";
   }
@@ -139,6 +149,9 @@
 
   function showPlan(view) {
     clear();
+    shown = view;
+    $("history").hidden = false;
+    if ($("history").open) showHistory();
     $("about").append(` · ${progress(view)}`);
     for (const { task, waiting_on, due_status } of view.tasks) {
       const row = add($("list"), "li");
@@ -149,9 +162,7 @@
         const due = { overdue: "Overdue, was due", due_today: "Due today," }[due_status] || "Due";
         add(text, "div", `${due} ${day(task.due_date)}`, due_status === "overdue" ? "small bad" : "small");
       } else {
-        const { kind, id } = task.status_changed_by;
-        const who = { hr: `by ${id}`, employee: "by the employee", agent: "by the agent", system: "automatically" }[kind];
-        add(text, "div", `${task.status === "done" ? "Done" : "Skipped"} ${who}, ${day(task.status_changed_at)}`, "small");
+        add(text, "div", `${task.status === "done" ? "Done" : "Skipped"} ${by(task.status_changed_by)}, ${day(task.status_changed_at)}`, "small");
       }
       if (waiting_on.length && todo) add(text, "div", `Blocked, waiting on: ${waiting_on.join(", ")}`, "small");
       if (task.owner) {
@@ -178,6 +189,32 @@
     }
   }
 
+  let shown;  // the plan on screen; the history takes its task titles from it
+
+  async function showHistory() {
+    const { plan, tasks } = shown;
+    const events = await call("GET", `${planPath(plan.employee_id)}/events`);
+    if (!events || openPlan() !== plan.employee_id) return;
+    const titles = Object.fromEntries(tasks.map(({ task }) => [task.task_id, task.title]));
+    const text = {
+      plan_created: (e) => `Onboarding started ${by(e.actor)}`,
+      plan_rescheduled: (e) => `Start date moved from ${day(e.data.old_start_date)} to ${day(e.data.new_start_date)}`,
+      onboarding_completed: () => "Onboarding finished",
+      task_handed_off: (e) => `${titles[e.task_id]}: ticket ${e.data.ticket_id} opened`,
+      task_handoff_failed: (e) => `${titles[e.task_id]}: ${e.data.message}`,
+      task_completed: (e) => `${titles[e.task_id]}: done ${by(e.actor)}`,
+      task_skipped: (e) => `${titles[e.task_id]}: skipped ${by(e.actor)}`,
+    };
+    $("events").replaceChildren();
+    for (const event of events) {
+      const row = add($("events"), "li", "", "small");
+      add(row, "span", text[event.type]?.(event) ?? event.type);
+      const time = new Date(event.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      add(row, "span", `${day(event.at)}, ${time}`);
+    }
+  }
+
+  $("history").addEventListener("toggle", () => $("history").open && showHistory());
   addEventListener("hashchange", load);
   load();
   $("copy").addEventListener("click", async () => {

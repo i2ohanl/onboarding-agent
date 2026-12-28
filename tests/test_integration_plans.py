@@ -18,7 +18,6 @@ from fastapi.testclient import TestClient
 import demo_desk as desk_cli
 from onboarding_agent.api.app import create_app
 from onboarding_agent.models.accounts.account import Role
-from onboarding_agent.onboarding import cli
 from onboarding_agent.storage.mongo import connect
 
 pytestmark = pytest.mark.integration
@@ -46,7 +45,7 @@ async def _drop(name: str) -> None:
     await client.close()
 
 
-def test_hr_starts_onboarding_and_follows_it(throwaway_db, capsys):
+def test_hr_starts_onboarding_and_follows_it(throwaway_db):
     app = create_app()
     app.state.sessions["anna"] = make_account(email="anna@larkspur.example", roles=(Role.HR,), employee_id=None)
     plan = "/api/plans/HR-EMP-00001"
@@ -65,8 +64,5 @@ def test_hr_starts_onboarding_and_follows_it(throwaway_db, capsys):
         assert laptop["status"] == "done" and laptop["status_changed_by"]["kind"] == "system"
         assert len(anna.get("/api/plans").json()) == 1
         assert anna.post("/api/plans", json={"employee_id": "HR-EMP-00001"}).status_code == 400
-
-    capsys.readouterr()
-    assert cli.main(["events", "HR-EMP-00001"]) == 0
-    history = capsys.readouterr().out
-    assert "plan_created" in history and "hr anna@larkspur.example" in history
+        history = [e["type"] for e in anna.get(f"{plan}/events").json()]
+        assert history == ["plan_created", "task_handed_off", "task_completed", "task_completed"]
