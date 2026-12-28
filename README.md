@@ -192,7 +192,7 @@ onboarding-agent/
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
 │   ├── accounts/                 # sign-in (MVP plan in TODO.md; invites and the API come next)
-│   │   ├── passwords.py          #   password rules + scrypt hashing
+│   │   ├── passwords.py          #   hash and check passwords (scrypt)
 │   │   └── store.py              #   MongoDB: accounts; one per email and per employee
 │   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
@@ -320,8 +320,7 @@ Later phases add `api/`, `web/` and `eval/`.
 |---|---|
 | **An account is separate from the employee record and stores the `employee_id`** | The HR system owns the employee; we own the account. Emails change, so the link can't depend on them. An HR user may have no employee record. |
 | **The password hash isn't a field of `Account`; only `find_for_sign_in` returns it** | HR will see lists of accounts. What isn't in the model can't leak into a response or a log. |
-| **Built-in `scrypt`, about 16 MB per hash, at most two at once** | No extra package, and it fits the 1 GiB server. Each hash records its cost, so it can be raised later without locking anyone out. |
-| **An unknown email does the same hashing work as a wrong password** | Otherwise the response time would reveal who has an account. |
+| **Passwords hashed with Python's built-in `scrypt`** | No extra package, and at about 16 MB per hash it fits the 1 GiB server. |
 
 ## Build plan
 

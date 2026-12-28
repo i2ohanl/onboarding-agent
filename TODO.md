@@ -28,7 +28,7 @@ Goal: replace the terminal commands with web interfaces, each at its own address
   - HR creates an account and passes on a one-time link (expires after 72 hours); the person sets a password. A forgotten password means a new link. The first HR account comes from a command on the server.
   - Two roles, `employee` and `hr`. One person can have both, but signs in to each portal separately. HR never sees conversations, whatever their role.
   - Sessions last up to 8 hours. The cookie holds only a random token that page scripts can't read.
-  - Passwords are hashed with Python's built-in `scrypt`, at a setting using about 16 MB per sign-in (the VM has 1 GiB). Errors never reveal whether an email exists.
+  - Passwords are hashed with Python's built-in `scrypt`, at a setting using about 16 MB per sign-in (the VM has 1 GiB). A wrong password and an unknown email get the same error message.
   - Changes are accepted only from the portal's own address.
   - Checking who someone is stays separate from accounts, roles and sessions, so Microsoft only adds another way to do that step.
 
