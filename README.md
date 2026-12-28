@@ -156,18 +156,14 @@ uv run python scripts/demo_desk.py list                                   # open
 uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; the next `show` marks laptop-setup done
 ```
 
-Signing in on the web needs only MongoDB. Create the first HR account and set its password:
-
-```bash
-uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example           # the first HR user; prints a one-time code
-uv run python -m onboarding_agent.agent.cli --set-password <code>                          # use a code to choose a password
-```
-
-Then start the web app and open http://localhost:8000. On the HR page, enter an employee ID to get a code for that person: it creates their account, or replaces a forgotten password. They use it with `--set-password` above. Employees land on the chat page, which is a placeholder for now:
+The web app needs only MongoDB. Start it, and create the first HR account:
 
 ```bash
 uv run uvicorn onboarding_agent.api.app:app --reload
+uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example   # in a second terminal; prints a one-time code
 ```
+
+Use the code at http://localhost:8000/set-password, then sign in. On the HR page, enter an employee ID to get a code for that person: it creates their account, or replaces a forgotten password. Employees land on the chat page, which is a placeholder for now.
 
 Chat with an employee's agent (component 5) needs MongoDB, Ollama with the policies ingested, a plan created as above, and `ANTHROPIC_API_KEY` in `.env`:
 

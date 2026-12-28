@@ -69,12 +69,21 @@ async def test_signing_out_ends_the_session(browser):
     assert (await browser.get("/chat")).status_code == 401
 
 
-async def test_hr_generates_a_code_that_resets_an_employees_password(browser):
+async def test_hr_generates_a_code_and_the_employee_sets_a_password_with_it(browser):
     await sign_in(browser, ANNA)
     response = await browser.post("/api/invites", json={"employee_id": " HR-EMP-00001 "})
     assert response.status_code == 200
-    await browser._transport.app.state.invites.accept(response.json()["code"], "a different password")
+    code = response.json()["code"]
+    await browser.post("/api/sign-out")
+
+    assert "<h1>Set your password</h1>" in (await browser.get("/set-password")).text
+    short = await browser.post("/api/set-password", json={"code": code, "password": "short"})
+    assert short.status_code == 400 and "at least 12" in short.json()["detail"]
+    new = {"code": f" {code} ", "password": "a different password"}
+    assert (await browser.post("/api/set-password", json=new)).status_code == 204
     assert (await sign_in(browser, PRIYA, "a different password")).status_code == 204
+    again = await browser.post("/api/set-password", json=new)
+    assert again.status_code == 400 and "already used" in again.json()["detail"]
 
 
 async def test_a_code_for_an_unknown_employee_is_explained(browser):

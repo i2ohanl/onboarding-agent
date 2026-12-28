@@ -142,7 +142,7 @@ async def _invite_hr(args: argparse.Namespace) -> int:
         invite = await invites.invite_hr(args.email)
     print(f"✓ HR account for {invite.account.email}")
     print(f"  code: {invite.token}")
-    print(f"  works once, until {invite.expires_at:%a %d %b %H:%M} UTC")
+    print(f"  works once, until {invite.expires_at:%a %d %b %H:%M} UTC; use it on the web app's /set-password page")
     return 0
 
 

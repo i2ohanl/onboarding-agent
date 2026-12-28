@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from onboarding_agent.accounts.passwords import PasswordRejected, hash_password
+from onboarding_agent.accounts.passwords import hash_password
 from onboarding_agent.accounts.store import AccountExistsError, AccountStore, AccountStoreError, MongoAccountStore
 from onboarding_agent.adapters.interfaces.hr import HRProvider
 from onboarding_agent.adapters.registry import build_hr
@@ -28,8 +28,8 @@ class InviteError(Exception):
     """The invite can't be made or used. The message is for the person trying."""
 
 
-# What can go wrong here with a message worth showing as is.
-ACCOUNT_ERRORS = (InviteError, PasswordRejected, AccountExistsError, AccountStoreError)
+# What can go wrong when inviting, with a message worth showing as is.
+ACCOUNT_ERRORS = (InviteError, AccountExistsError, AccountStoreError)
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ class InviteService:
         """Raises PasswordRejected before touching the invite, so they can try again."""
         account = await self._store.use_invite(token, await hash_password(password), self._clock())
         if account is None:
-            raise InviteError("This invite has expired or was already used. Please ask HR for a new one.")
+            raise InviteError("This code has expired or was already used. Please ask HR for a new one.")
         return account
 
     async def _invite(self, email: str, role: Role, employee_id: str | None = None) -> Invite:

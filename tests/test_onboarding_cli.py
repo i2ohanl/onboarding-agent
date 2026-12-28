@@ -3,8 +3,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from accounts_helpers import NOW, InMemoryAccountStore
 from onboarding_helpers import FakeHR, FakeTicketing, InMemoryPlanStore
 
+from onboarding_agent.accounts.invites import InviteService
 from onboarding_agent.adapters.providers.file_ticketing import FileTicketingProvider
 from onboarding_agent.adapters.providers.yaml_hr import YamlHRProvider
 from onboarding_agent.adapters.registry import build_hr, build_ticketing
@@ -145,3 +147,14 @@ def test_build_hr_needs_frappe_credentials():
     with pytest.raises(ConfigError, match="FRAPPE_API_KEY"):
         build_hr(frappe, env={})
 
+
+
+def test_invite_hr_prints_a_code_or_the_problem(run, monkeypatch, hr):
+    @asynccontextmanager
+    async def fake_open(config_dir):
+        yield InviteService(InMemoryAccountStore(), hr, clock=lambda: NOW)
+
+    monkeypatch.setattr(cli, "open_invites", fake_open)
+    code, out, _ = run("invite-hr", "anna@larkspur.example")
+    assert code == 0 and "HR account for anna@larkspur.example" in out and "until Thu 31 Dec 09:00 UTC" in out
+    assert run("invite-hr", "anna") == (1, "", "✗ Can't invite anna: that isn't a valid email address.\n")

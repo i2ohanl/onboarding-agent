@@ -2,14 +2,11 @@
 
     uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001
     uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new
-    uv run python -m onboarding_agent.agent.cli --set-password <code>
 
 Plays the signed-in employee (there's no sign-in yet). Picks up their latest
 conversation unless ``--new``. Needs MongoDB, Ollama (policy search) and
 ANTHROPIC_API_KEY; HR must have created the employee's plan first
 (``onboarding.cli create``) for the onboarding tools to have anything to do.
-
-``--set-password`` uses an invite code from HR; it needs only MongoDB.
 
 This file only renders events and reads input: everything the agent does is in
 the core, so the chat API (component 7) gives the same behaviour.
@@ -23,10 +20,8 @@ import logging
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
-from getpass import getpass
 from typing import TextIO
 
-from onboarding_agent.accounts.invites import ACCOUNT_ERRORS, open_invites
 from onboarding_agent.adapters.base import ActionStatus, AdapterError
 from onboarding_agent.agent.agent import MAX_MESSAGE_CHARS, Agent
 from onboarding_agent.agent.stores.conversations import (
@@ -49,7 +44,7 @@ from onboarding_agent.models.agent.events import (
 from onboarding_agent.onboarding.store import PlanStoreError
 from onboarding_agent.policies.store import StoreError
 
-EXPECTED = (ConfigError, AdapterError, StoreError, PlanStoreError, ConversationStoreError, *ACCOUNT_ERRORS)
+EXPECTED = (ConfigError, AdapterError, StoreError, PlanStoreError, ConversationStoreError)
 QUIT = {"/quit", "/exit"}
 RESUME_LINES = 6  # how much of a resumed conversation to show
 
@@ -178,25 +173,15 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _set_password(args: argparse.Namespace) -> int:
-    async with open_invites(args.config) as invites:
-        account = await invites.accept(args.set_password, getpass("Choose a password: "))
-        print(f"✓ password set for {account.email}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="chat", description="Chat with an employee's onboarding agent.")
-    parser.add_argument("employee_id", nargs="?", help="the employee to chat as, e.g. HR-EMP-00001")
+    parser.add_argument("employee_id", help="the employee to chat as, e.g. HR-EMP-00001")
     parser.add_argument("--new", action="store_true", help="start a new conversation")
-    parser.add_argument("--set-password", metavar="CODE", help="choose a password with a code from HR, instead of chatting")
     parser.add_argument("--config", default="config", help="folder with company.yaml and blueprint.yaml")
     args = parser.parse_args(argv)
-    if (args.employee_id is None) == (args.set_password is None):
-        parser.error("give either an employee id to chat as, or --set-password CODE")
     logging.basicConfig(level=logging.WARNING, format="⚠ %(message)s")
     try:
-        return asyncio.run(_run(args) if args.set_password is None else _set_password(args))
+        return asyncio.run(_run(args))
     except EXPECTED as exc:
         print(f"✗ {exc}", file=sys.stderr)
         return 1

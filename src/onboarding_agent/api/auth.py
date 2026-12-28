@@ -12,7 +12,8 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from onboarding_agent.accounts.passwords import verify_password
+from onboarding_agent.accounts.invites import InviteError
+from onboarding_agent.accounts.passwords import PasswordRejected, verify_password
 from onboarding_agent.models.accounts.account import Account, Role
 
 COOKIE = "session"
@@ -34,6 +35,19 @@ async def sign_in(body: SignIn, request: Request, response: Response) -> None:
     token = secrets.token_hex(32)
     request.app.state.sessions[token] = found.account
     response.set_cookie(COOKIE, token, httponly=True, samesite="lax")
+
+
+class SetPassword(BaseModel):
+    code: str
+    password: str
+
+
+@router.post("/set-password", status_code=204)
+async def set_password(body: SetPassword, request: Request) -> None:
+    try:
+        await request.app.state.invites.accept(body.code.strip(), body.password)
+    except (InviteError, PasswordRejected) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post("/sign-out", status_code=204)

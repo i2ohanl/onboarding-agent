@@ -57,6 +57,10 @@ def create_app() -> FastAPI:
             return FileResponse(PAGES / "login.html")
         return RedirectResponse("/chat" if Role.EMPLOYEE in account.roles else "/hr")
 
+    @app.get("/set-password")
+    async def set_password() -> FileResponse:
+        return FileResponse(PAGES / "set-password.html")
+
     @app.get("/chat")
     async def chat(account: Employee) -> HTMLResponse:
         return _placeholder("Chat", account.email)

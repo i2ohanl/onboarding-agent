@@ -38,7 +38,7 @@ onboarding-agent/
 │   │   │   ├── conversations.py  #     user-owned: conversations (reads always per employee)
 │   │   │   └── action_log.py     #     org-owned: the action log
 │   │   ├── wiring.py             #   config -> a ready agent (shared by the CLI and, later, the chat API)
-│   │   ├── cli.py                #   terminal chat: the first client of the event stream; --set-password
+│   │   ├── cli.py                #   terminal chat: the first client of the event stream
 │   │   └── tools/                #   what the model can call; the employee always comes from the session
 │   │       ├── base.py           #     DirectTool (runs at once) / ConfirmedTool (propose, then execute)
 │   │       ├── policies.py       #     search_policies
@@ -65,7 +65,7 @@ onboarding-agent/
 │   ├── api/                      # the web server (FastAPI)
 │   │   ├── app.py                #   starts up, serves the pages, HR's invite action
 │   │   ├── auth.py               #   sign in / out, who's asking, role checks
-│   │   └── pages/                #   login page, HR page; placeholder for chat
+│   │   └── pages/                #   login, set-password and HR pages; placeholder for chat
 │   ├── accounts/                 # who can sign in
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
 │   │   ├── store.py              #   MongoDB: accounts; one per email and per employee
