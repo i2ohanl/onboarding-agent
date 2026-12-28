@@ -53,7 +53,7 @@ These are ways the agent could become different, not just bigger.
 
 ## Initiative (component 6)
 
-The full design is parked in README → Build plan, component 6. In short:
+Use cases: [initiative.md](initiative.md). The full design is parked in README → Build plan, component 6. In short:
 - **Trigger → decide → speak → deliver.**
 - Rules decide whether to speak, the LLM decides how.
 - A "from the system" note starts the turn.

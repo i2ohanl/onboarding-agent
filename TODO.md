@@ -1,9 +1,91 @@
 # TODO — deferred decisions
 
 Unplanned things found while reviewing the code, which we chose not to handle yet.
-Planned work belongs in README → Build plan / Open questions, not here.
+Planned work belongs in README → Build plan / Open questions, not here. The one exception is the MVP plan below.
 
 Each item: what it is, where it was found, status, and when it starts to matter.
+
+## MVP plan: portals and deployment
+
+Agreed direction from 2026-12-28. Kept here on request, although it is planned work.
+Goal: replace the terminal commands with web interfaces, each at its own address, running online.
+
+### Decided
+
+- **Embeddings: Azure OpenAI, `text-embedding-3-small`, 1024 dimensions, instead of Ollama in the deployed app.**
+  Why: we'd rather use a free, low-compute VM and pay per API call than pay for a VM big enough to run a model.
+  Ollama stays as an option for companies that won't send policy text outside.
+  Consequence: policy text and every search query go to Azure OpenAI. Check its data retention terms before using real company data.
+- **Hosting: one free-tier Azure VM.** The free sizes (B1s, B2ats v2, B2pts v2) have 1 GiB of memory; 750 hours a month covers one VM running all the time.
+- **Docker Compose, not Kubernetes.** Kubernetes mainly helps across several machines; on one it only adds work.
+- **Database: MongoDB Atlas free tier for the deployed app** (512 MB storage, 3 search indexes; we use 1).
+  Why: `mongodb-atlas-local` (database plus search process) isn't expected to fit in the free VM's 1 GiB next to the app, and a VM with about 8 GB costs roughly $62 a month.
+  `MONGODB_URI` already makes the address configurable; local development keeps `mongodb-atlas-local`.
+  Consequence: all app data, including conversations, sits in MongoDB's cloud. Fine for fictional demo data; a real company would run its own (principle 2).
+- **Sign-in: our own accounts and invite links first, Microsoft sign-in before any real customer.**
+  Why: a buyer will expect Microsoft, but new hires may need the app before IT creates their work account, so invites are useful either way, and most of the work is shared.
+  - People sign in with their work email. The account stores the link to their employee id, because emails can change.
+  - HR creates an account and passes on a one-time link (expires after 72 hours); the person sets a password. A forgotten password means a new link. The first HR account comes from a command on the server.
+  - Two roles, `employee` and `hr`. One person can have both, but signs in to each portal separately. HR never sees conversations, whatever their role.
+  - Sessions last up to 8 hours. The cookie holds only a random token that page scripts can't read.
+  - Passwords are hashed with Python's built-in `scrypt`, at a setting using about 16 MB per sign-in (the VM has 1 GiB). Errors never reveal whether an email exists.
+  - Changes are accepted only from the portal's own address.
+  - Checking who someone is stays separate from accounts, roles and sessions, so Microsoft only adds another way to do that step.
+
+### Needs a decision
+
+- **New dependencies to approve:** `fastapi`, `uvicorn`, `python-multipart` (policy uploads); React + TypeScript + Vite for the web pages.
+- **Domain name.** Needed for `chat.`, `hr.` and `desk.` addresses with HTTPS.
+
+### Step 1: Rounding off the edges
+
+One unit at a time, with a review after each.
+
+1. [ ] **API base and sign-in**, in three units:
+   - [x] accounts: model, password hashing, MongoDB storage (built 2026-12-28, awaiting review);
+   - [ ] invites: one-time links, and the command for the first HR account;
+   - [ ] API and sessions: FastAPI with sign in, sign out, "who am I", role checks and a health check. The employee id always comes from the session.
+2. [ ] **Chat API:** stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
+3. [ ] **Sign-in and chat pages** (chat replaces `agent.cli`): streaming answers, citations, confirm/decline cards, "my plan" panel.
+4. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
+5. [ ] **HR portal** (replaces `onboarding.cli` and `policies.cli`): people, invites and plans first, then policy upload. No route to conversations.
+6. [ ] **Service desk page** (replaces `scripts/demo_desk.py`): a small separate app outside `src/`, sharing the ticket file, with its own login.
+7. [ ] **Full walkthrough:** the `docs/demo.md` script done entirely in browsers.
+
+### Step 2: Deployment
+
+1. [ ] **Azure OpenAI embedding adapter:**
+   - create the Azure account and the model deployment;
+   - add `providers/azure_openai_embeddings.py` using `httpx`, register it, and test it with mocked HTTP;
+   - add `credentials_env` to `EmbeddingConfig`; take the endpoint from an env var, like `OLLAMA_URL`;
+   - keep the Azure deployment name separate from the model name, which is stored with each passage to detect model changes;
+   - in `company.yaml`, change provider and model and remove the Qwen `query_prefix`;
+   - re-ingest every policy, and correct `docs/demo.md` where it says no policy text leaves the machine.
+2. [ ] **Set up Atlas and prove it works:** free cluster, a database user for the app, access limited to known IP addresses.
+   Check that pymongo can create the vector index there (sources conflict) and that our transactions work, with a one-off script against a throwaway database (the integration tests are localhost-only by rule).
+   Do this early: if it fails, the hosting plan changes.
+3. [ ] **Check search quality** on the new model with 15–20 HR questions, including ones that should escalate. Use the same model locally and online.
+4. [ ] **Package it:** Dockerfile(s) and a production Compose file with Caddy (HTTPS), the app and the service desk. Only Caddy is public; tickets are kept in a volume.
+5. [ ] **Test the stack locally under a 1 GiB memory limit** before creating the VM.
+6. [ ] **Create the VM and point the domain at it.** Open ports 80 and 443 only, and restrict SSH.
+   Check what isn't free (public IP, disk, traffic) and set a budget alert.
+7. [ ] **Protect it:** per-user message limits, Anthropic and Azure spending limits, backups of the database and tickets with one tested restore, uptime check.
+8. [ ] **Automate releases:** private GitHub repo (there's no remote yet), tests on every push, images built there and not on the VM, one-command release.
+
+### Step 3: Before the first real customer
+
+1. [ ] **Microsoft sign-in (Entra ID)** as a second way to sign in, using the OpenID Connect standard so Google or Okta can follow.
+   - The company's IT registers the app in their own directory, chooses who can use it, and gives a group the HR role.
+   - Config holds the directory id and app id, plus the name of the env var with the secret. Each company chooses which sign-in methods to allow.
+   - First sign-in matches the work email to the employee record, then stores Microsoft's permanent id for that person. Someone who started with an invite keeps the same account.
+   - Test with a directory of our own containing demo people.
+   - To decide: whether someone disabled in Microsoft may keep an open session for up to 8 hours.
+
+### Not in the MVP
+
+Disabling accounts and slowing down repeated wrong passwords (dropped 2026-12-29 to keep the MVP small; revisit before a real customer).
+
+The agent speaking first, persona and memory, Jira, XP, a manager portal, and editing the blueprint or service catalogue in the browser.
 
 ## Open (needs a decision)
 

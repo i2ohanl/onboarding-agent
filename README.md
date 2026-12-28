@@ -156,7 +156,8 @@ onboarding-agent/
 │   │   ├── policies/policy.py    #   PolicyDocument (re-upload replaces; no versions in v1)
 │   │   ├── service_desk/catalog.py # request types and their options (from service_desk.yaml)
 │   │   ├── persona/              #   persona.py: Persona, limits, overrides; memory.py: user memory (user-owned)
-│   │   └── progression/progression.py # XP rules and levels (config)
+│   │   ├── progression/progression.py # XP rules and levels (config)
+│   │   └── accounts/account.py   #   who can sign in: email, roles, link to the employee record
 │   ├── agent/                    # [5] agent core
 │   │   ├── platform_rules.py     #   first prompt layer: accuracy, citations, privacy, speakable text
 │   │   ├── prompt.py             #   system prompt layers (stable) + per-turn context note (changing)
@@ -190,6 +191,9 @@ onboarding-agent/
 │   │   ├── ingest.py             #   validate → parse → chunk → embed → store
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
+│   ├── accounts/                 # sign-in (MVP plan in TODO.md; invites and the API come next)
+│   │   ├── passwords.py          #   password rules + scrypt hashing
+│   │   └── store.py              #   MongoDB: accounts; one per email and per employee
 │   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
 │   ├── utils/speech.py           # speakable text (lists, field names, dates); used by adapters and the agent
@@ -310,6 +314,15 @@ Later phases add `api/`, `web/` and `eval/`.
 | **`get_my_requests` asks the service desk, by the employee's work email** | Only the desk knows whether a ticket is still open, so we keep no copy that could go stale. It also shows handoffs opened for the employee (the laptop). `TicketingProvider` gained `list_tickets_for(requester_email)`, and `Ticket` gained `created_at`. Without a work email the agent neither raises nor lists tickets. |
 | **Confirmed like `escalate`; the action log records the desk as recipient, never the details** | The ticket shares what the employee wrote outside the conversation, so they approve the exact ticket. HR sees that a request was raised, not what it was about. |
 
+### Accounts (sign-in)
+
+| Decision | Why |
+|---|---|
+| **An account is separate from the employee record and stores the `employee_id`** | The HR system owns the employee; we own the account. Emails change, so the link can't depend on them. An HR user may have no employee record. |
+| **The password hash isn't a field of `Account`; only `find_for_sign_in` returns it** | HR will see lists of accounts. What isn't in the model can't leak into a response or a log. |
+| **Built-in `scrypt`, about 16 MB per hash, at most two at once** | No extra package, and it fits the 1 GiB server. Each hash records its cost, so it can be raised later without locking anyone out. |
+| **An unknown email does the same hashing work as a wrong password** | Otherwise the response time would reveal who has an account. |
+
 ## Build plan
 
 Where this could go beyond onboarding (exploration, not planned): [docs/towards-a-personal-assistant.md](docs/towards-a-personal-assistant.md).
@@ -321,6 +334,7 @@ Where this could go beyond onboarding (exploration, not planned): [docs/towards-
 5. ✅ Agent core (tool loop, prompt assembly, confirmations, action log, conversation storage, CLI chat)
    - Policy answers: the agent judges whether the retrieved passages actually answer the question (no score cut-off: relevant and irrelevant passages score in the same range). If they look weak, it searches again with rephrased wording ("holiday" → "paid leave / time off") before saying "I don't know" and escalating. Found in component 3: the same question ranked the right passage 1st or 4th depending on wording.
 6. Initiative: the agent speaks first (design parked 2026-12-09, not started)
+   - Use cases, with what each one waits on: [docs/initiative.md](docs/initiative.md).
    - Why: the agent already perceives (connectors, policy search), acts (tools + confirmations) and will remember (component 10). Initiative is the missing primitive between a chatbot you visit and an assistant that works for you.
    - Pipeline: **trigger → decide → speak → deliver.**
      - *Triggers* produce a signal (employee, kind, de-duplication key, facts) from stored domain events (polled from a saved position, no message broker) or time (task due soon, HR date fields such as visa expiry).
