@@ -156,16 +156,16 @@ uv run python scripts/demo_desk.py list                                   # open
 uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; the next `show` marks laptop-setup done
 ```
 
-The web app needs only MongoDB. Start it, and create the first HR account:
+The web app needs MongoDB and `ANTHROPIC_API_KEY` in `.env`, plus Ollama with the policies ingested for policy answers. Start it, and create the first HR account:
 
 ```bash
-uv run uvicorn onboarding_agent.api.app:app --reload
+uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload
 uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example   # in a second terminal; prints a one-time code
 ```
 
-Use the code at http://localhost:8000/set-password, then sign in. On the HR page, enter an employee ID to get a code for that person: it creates their account, or replaces a forgotten password. Employees land on the chat page, which is a placeholder for now.
+Use the code at http://localhost:8000/set-password, then sign in. On the HR page, enter an employee ID to get a code for that person: it creates their account, or replaces a forgotten password. Employees land on the chat with their agent. For the onboarding tasks to work, create their plan first (above).
 
-Chat with an employee's agent (component 5) needs MongoDB, Ollama with the policies ingested, a plan created as above, and `ANTHROPIC_API_KEY` in `.env`:
+You can also chat from the terminal, with the same requirements:
 
 ```bash
 uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001         # resumes Priya's latest conversation
@@ -222,7 +222,7 @@ The engine and the agent core each call the HR and ticketing adapters directly. 
 
 ### Target design for v1
 
-The web clients, API (apart from sign-in), progression and Jira parts of this diagram aren't built yet.
+Sign-in, a first HR page and the chat are built; the rest of the web clients, progression and Jira aren't yet.
 
 ```mermaid
 flowchart LR

@@ -8,7 +8,7 @@ Each item: what it is, where it was found, status, and when it starts to matter.
 ## MVP plan: portals and deployment
 
 Agreed direction from 2026-12-28. Kept here on request, although it is planned work.
-Goal: replace the terminal commands with web interfaces, each at its own address, running online.
+Goal: replace the terminal commands with web interfaces, running online.
 
 ### Decided
 
@@ -22,10 +22,10 @@ Goal: replace the terminal commands with web interfaces, each at its own address
   Why: `mongodb-atlas-local` (database plus search process) isn't expected to fit in the free VM's 1 GiB next to the app, and a VM with about 8 GB costs roughly $62 a month.
   `MONGODB_URI` already makes the address configurable; local development keeps `mongodb-atlas-local`.
   Consequence: all app data, including conversations, sits in MongoDB's cloud. Fine for fictional demo data; a real company would run its own (principle 2).
-- **Sign-in: our own accounts and invite links first, Microsoft sign-in before any real customer.**
+- **Sign-in: our own accounts and one-time codes first, Microsoft sign-in before any real customer.**
   Why: a buyer will expect Microsoft, but new hires may need the app before IT creates their work account, so invites are useful either way, and most of the work is shared.
   - People sign in with their work email. The account stores the link to their employee id, because emails can change.
-  - HR creates an account and passes on a one-time link (expires after 72 hours); the person sets a password. A forgotten password means a new link. The first HR account comes from a command on the server.
+  - HR generates a one-time code for an employee on the HR page (expires after 72 hours); the person sets a password with it at `/set-password`. A forgotten password means a new code. HR accounts come from the `invite-hr` command on the server.
   - Two roles, `employee` and `hr`. HR never sees conversations, whatever their role.
   - Kept minimal on purpose (2026-12-29): who's signed in is held in memory, with no time limit, so a server restart signs everyone out.
   - Chat and the HR portal are one server at one address (`/chat`, `/hr`) with one sign-in. The service desk is a separate server.
@@ -34,23 +34,26 @@ Goal: replace the terminal commands with web interfaces, each at its own address
 ### Needs a decision
 
 - **Giving one person both roles.** An account can hold both, but nothing sets that up yet: inviting someone who already has an account is refused. Matters from: HR portal, if the demo's HR user should also have a chat.
-- **New dependencies to approve:** `python-multipart` (policy uploads); React + TypeScript + Vite for the web pages.
+- **New dependencies to approve:** `python-multipart` (policy uploads). The web pages are plain HTML, so no React.
 - **Domain name.** Needed for HTTPS: one address for the main app, one for the service desk.
 
 ### Step 1: Rounding off the edges
 
 One unit at a time, with a review after each.
 
-1. [ ] **API base and sign-in**, in three units:
+1. [x] **API base and sign-in**, in three units:
    - [x] accounts: model, password hashing, MongoDB storage (built 2026-12-28);
    - [x] invites: one-time codes, and the command for the first HR account (built 2026-12-29);
-   - [x] sign-in: FastAPI server, login and set-password pages, sign out, role checks (built 2026-12-29, awaiting review). The employee id always comes from the session.
-2. [ ] **Chat API:** stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
-3. [ ] **Chat page** (replaces `agent.cli`): streaming answers, citations, confirm/decline cards, "my plan" panel.
-4. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
-5. [ ] **HR portal** (replaces `onboarding.cli` and `policies.cli`): generating sign-in codes works (2026-12-29); still to do: people and plans first, then policy upload. No route to conversations.
-6. [ ] **Service desk page** (replaces `scripts/demo_desk.py`): a small separate app outside `src/`, sharing the ticket file, with its own login.
-7. [ ] **Full walkthrough:** the `docs/demo.md` script done entirely in browsers.
+   - [x] sign-in: FastAPI server, login and set-password pages, sign out, role checks (built 2026-12-29). The employee id always comes from the session.
+2. [x] **Chat API** (built 2026-12-29): stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
+3. [x] **Chat page** (built 2026-12-29), plain HTML: streaming answers, citations, confirm/decline cards.
+4. [ ] **Onboarding plans on the HR page (next):** start an employee's onboarding, view their plan, mark tasks done or skip them.
+   Then remove the commands it replaces from `onboarding.cli`; `invite-hr` stays. No route to conversations.
+5. [ ] **Finish the chat page:** keep sources on old answers after a reload (today they disappear), add the "my plan" panel, then remove the terminal chat (`agent.cli`).
+6. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
+7. [ ] **Policy upload on the HR page** (replaces `policies.cli`).
+8. [ ] **Service desk page** (replaces `scripts/demo_desk.py`): a small separate app outside `src/`, sharing the ticket file, with its own login.
+9. [ ] **Full walkthrough:** the `docs/demo.md` script done entirely in browsers.
 
 ### Step 2: Deployment
 
@@ -79,7 +82,7 @@ One unit at a time, with a review after each.
    - Config holds the directory id and app id, plus the name of the env var with the secret. Each company chooses which sign-in methods to allow.
    - First sign-in matches the work email to the employee record, then stores Microsoft's permanent id for that person. Someone who started with an invite keeps the same account.
    - Test with a directory of our own containing demo people.
-   - To decide: whether someone disabled in Microsoft may keep an open session for up to 8 hours.
+   - To decide: what happens to someone's open session when they're disabled in Microsoft (sessions have no time limit today).
 
 ### Not in the MVP
 
@@ -164,7 +167,7 @@ The agent speaking first, persona and memory, Jira, XP, a manager portal, and ed
 
 - **A turn whose save conflicts has already done its work.**
   Found building the CLI (component 5). Tools run during the turn, the conversation is saved after it. If another turn (a second tab) saved first, this turn's messages are dropped, though its actions happened (the action log and plan events still record them). The CLI reloads the latest version and says so.
-  Option: a per-conversation lock in the chat API (single instance), or refuse a second turn while one is running. Matters from: chat API.
+  Mostly handled 2026-12-29: the web chat refuses a second turn while one is running (one server). It can still happen between the web chat and the terminal chat, until that is removed, or if we ever run several servers.
 
 - **The whole service desk catalogue is in the tool schema.**
   Found building `raise_service_request`. Every request type and option is written into the tool's input schema, which goes with every model call (cached, but it grows the prompt). Fine for the demo's ~20 options; a real catalogue of hundreds of applications would be too much.

@@ -32,7 +32,7 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - LLM: the demo company runs on Anthropic `claude-haiku-5-5`, effort `medium`, refusal fallback off (Haiku has none), set in `config/company.yaml`. `LLMConfig`'s built-in default is still `claude-opus-5-5` for companies that don't set a model.
 - Tests: pytest + pytest-asyncio (`asyncio_mode = "auto"`), respx for HTTP mocks. **No live network calls in tests.** Every component ships with tests. Exception: tests marked `integration` may reach services on localhost only (MongoDB, Ollama); they're deselected by default and run with `uv run pytest -m integration`.
 - Keep modules small; one concept per file. Docstrings explain *why*, not *what*.
-- **`TODO.md`** holds deferred decisions: unplanned issues found while reviewing or building that we chose not to handle yet. Add to it as soon as one comes up, and move or remove items when they're decided or done. Never put planned build-plan work there.
+- **`TODO.md`** holds deferred decisions: unplanned issues found while reviewing or building that we chose not to handle yet. Add to it as soon as one comes up, and move or remove items when they're decided or done. Never put planned build-plan work there, except its "MVP plan" section, which is the current plan.
 
 ## Status
 - Components 1–2 (models + adapters) — done and reviewed.
@@ -42,4 +42,7 @@ A personal AI agent that one company deploys on its own infrastructure. Each emp
 - Component 5 (agent core) — done and reviewed. Try it with `onboarding_agent.agent.cli` (needs `ANTHROPIC_API_KEY` via `uv run --env-file .env`). Per-employee persona overrides arrive with component 10.
 - Demo service desk (`file` ticketing adapter, `var/demo-tickets.json`) — done and reviewed. Laptop handoffs open real tickets; resolve them with `scripts/demo_desk.py`. Part of making the demo's tasks more varied before the chat API.
 - Service desk requests (`config/service_desk.yaml`, owned by IT; tools `raise_service_request` and `get_my_requests`) — done and reviewed. Not part of the onboarding plan.
-- Next: component 6 (initiative: the agent speaks first), design parked in docs/build-plan.md. Then component 7 (chat API); its steps and decisions were drafted on 2026-12-09 but not agreed.
+- **Current work: the MVP plan in `TODO.md`** (from 2026-12-28): web pages instead of terminal commands, then deployment. It comes before the remaining components in `docs/build-plan.md`; component 6 (initiative) stays parked.
+- Web app (`api/`, FastAPI, plain HTML pages) — built: sign-in with one-time codes from HR (`accounts/`), an HR page that generates those codes, and the employee chat (streamed, component 7). Run it with `uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload`; create the first HR account with `onboarding_agent.onboarding.cli invite-hr <email>`.
+- Terminal commands are temporary: each is removed when a page replaces it (`invite-hr` stays).
+- Next: onboarding plans on the HR page.

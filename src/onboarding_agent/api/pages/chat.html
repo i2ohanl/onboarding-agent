@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; height: 100dvh; margin: 0 auto; padding: 0 1rem;
+         box-sizing: border-box; display: flex; flex-direction: column; }
+  header, form { display: flex; gap: .5rem; align-items: center; padding: 1rem 0; }
+  h1 { flex: 1; font-size: 1.25rem; margin: 0; }
+  button, textarea { font: inherit; padding: .4rem .8rem; }
+  textarea { flex: 1; resize: none; }
+  #log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .75rem; }
+  #log > div { max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .employee { align-self: flex-end; background: #eaf1fb; padding: .5rem .9rem; border-radius: 14px; }
+  .waiting::after { content: "Thinking…"; color: #777; }
+  .sources { font-size: .85rem; color: #555; margin-top: .4rem; }
+  .card { border: 1px solid #ddd; background: #f5f5f5; border-radius: 10px; padding: .8rem 1rem; }
+  .card button { margin: .6rem .4rem 0 0; }
+  .note { color: #555; }
+  .error { color: #b00020; }
+</style>
+<header>
+  <h1 id="name"></h1>
+  <button id="new">New chat</button>
+  <button id="sign-out">Sign out</button>
+</header>
+<div id="log" role="log"></div>
+<form>
+  <textarea id="text" rows="2" maxlength="4000" aria-label="Message" placeholder="Ask a question" required autofocus></textarea>
+  <button id="send">Send</button>
+</form>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const log = $("log");
+  let card = null;
+
+  function add(className, text = "", parent = log) {
+    const div = document.createElement("div");
+    div.className = className;
+    div.textContent = text;
+    parent.append(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  function busy(on) {
+    for (const button of document.querySelectorAll("button:not(#sign-out)")) button.disabled = on;
+  }
+
+  function ask(question) {
+    const details = question.details.map((d) => `\n${d.label}: ${d.value}`).join("");
+    card = add("card", question.summary + details);
+    const buttons = add("", "", card);
+    for (const [label, accept] of [["Yes", true], ["No", false]]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => turn(`/api/chat/confirmations/${question.id}`, { accept });
+      buttons.append(button);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function* events(response) {
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (let part; !(part = await reader.read()).done; ) {
+      const messages = (buffer + part.value).split("\n\n");
+      buffer = messages.pop();
+      for (const message of messages) yield JSON.parse(message.slice("data: ".length));
+    }
+  }
+
+  async function turn(url, body) {
+    card?.remove();
+    card = null;
+    busy(true);
+    let bubble = add("agent waiting"), text = null, sources = null, ended = false;
+    const say = (piece) => {
+      bubble.classList.remove("waiting");
+      if (!text) bubble.append(text = document.createElement("span"));
+      text.textContent += piece;
+    };
+    try {
+      const response = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (response.status === 401) {
+        ended = true;
+        return location.href = "/";
+      }
+      if (!response.ok) {
+        add("error", response.status === 409 ? (await response.json()).detail : "Something went wrong. Please try again.");
+        ended = true;
+        return;
+      }
+      const cited = new Set();
+      for await (const event of events(response)) {
+        if (event.type === "text") say(event.text);
+        else if (event.type === "citation") {
+          say(` [${event.number}]`);
+          if (!cited.has(event.number)) {
+            cited.add(event.number);
+            sources ??= add("sources", "", bubble);
+            add("", `[${event.number}] ${event.label}`, sources);
+          }
+        } else if (event.type === "confirmation_request") ask(event);
+        else if (event.type === "action_result") {
+          log.insertBefore(add("note", `${event.status === "completed" ? "✓" : "✗"} ${event.message}`), bubble);
+        } else if (event.type === "turn_end") {
+          ended = true;
+          if (event.reason === "interrupted") {
+            add("error", event.message);
+            const { pending } = await (await fetch("/api/chat")).json();
+            if (pending) ask(pending);
+          }
+        }
+        log.scrollTop = log.scrollHeight;
+      }
+    } catch (error) {
+      console.error(error);
+    } finally {
+      if (!text) bubble.remove();
+      if (!ended) add("error", "I lost the connection. Reload the page to see the rest of my answer.");
+      busy(false);
+      $("text").focus();
+    }
+  }
+
+  document.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = $("text").value.trim();
+    if (!text || $("send").disabled) return;
+    $("text").value = "";
+    add("employee", text);
+    turn("/api/chat/messages", { text });
+  });
+  $("text").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      document.querySelector("form").requestSubmit();
+    }
+  });
+  $("new").addEventListener("click", async () => {
+    const response = await fetch("/api/chat/new", { method: "POST" });
+    if (response.ok || response.status === 401) location.reload();
+    else add("error", response.status === 409 ? (await response.json()).detail : "Something went wrong. Please try again.");
+  });
+  $("sign-out").addEventListener("click", async () => {
+    await fetch("/api/sign-out", { method: "POST" });
+    location.href = "/";
+  });
+
+  (async () => {
+    const response = await fetch("/api/chat");
+    if (response.status === 401) return location.href = "/";
+    if (!response.ok) return add("error", "I couldn't load our chat. Please reload the page.");
+    const chat = await response.json();
+    document.title = $("name").textContent = chat.agent_name;
+    for (const line of chat.lines) add(line.role, line.text);
+    if (chat.pending) ask(chat.pending);
+  })();
+</script>
+</html>

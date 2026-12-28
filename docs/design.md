@@ -65,7 +65,8 @@ onboarding-agent/
 │   ├── api/                      # the web server (FastAPI)
 │   │   ├── app.py                #   starts up, serves the pages, HR's invite action
 │   │   ├── auth.py               #   sign in / out, who's asking, role checks
-│   │   └── pages/                #   login, set-password and HR pages; placeholder for chat
+│   │   ├── chat.py               #   runs turns in the background and streams their events (SSE)
+│   │   └── pages/                #   login, set-password, HR and chat pages (plain HTML)
 │   ├── accounts/                 # who can sign in
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
 │   │   ├── store.py              #   MongoDB: accounts; one per email and per employee

@@ -1,25 +1,27 @@
 """The web server. Run it with:
 
-    uv run uvicorn onboarding_agent.api.app:app --reload
+    uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload
 
-Then open http://localhost:8000. Needs MongoDB (``docker compose up -d``).
+Then open http://localhost:8000. Needs MongoDB (``docker compose up -d``) and
+ANTHROPIC_API_KEY to start, and Ollama for the chat's policy answers.
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
 from onboarding_agent.accounts.invites import InviteError, InviteService
 from onboarding_agent.accounts.store import AccountExistsError, MongoAccountStore
 from onboarding_agent.adapters.registry import build_hr
-from onboarding_agent.api.auth import CurrentAccount, Employee, HRUser, router
+from onboarding_agent.agent.wiring import open_agent
+from onboarding_agent.api import auth, chat
+from onboarding_agent.api.auth import CurrentAccount, Employee, HRUser
 from onboarding_agent.config_loader import load_config
 from onboarding_agent.models.accounts.account import Role
 from onboarding_agent.storage.mongo import connect
@@ -36,7 +38,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.accounts = MongoAccountStore(db)
         await app.state.accounts.ensure_ready()
         app.state.invites = InviteService(app.state.accounts, hr)
-        yield
+        async with open_agent("config") as runtime:
+            app.state.chat = chat.Chat(runtime.agent, runtime.conversations)
+            yield
     finally:
         await hr.aclose()
         await client.close()
@@ -49,7 +53,8 @@ class InviteRequest(BaseModel):
 def create_app() -> FastAPI:
     app = FastAPI(title="Onboarding agent", lifespan=lifespan)
     app.state.sessions = {}  # cookie token -> Account
-    app.include_router(router)
+    app.include_router(auth.router)
+    app.include_router(chat.router)
 
     @app.get("/")
     async def home(account: CurrentAccount) -> Response:
@@ -62,8 +67,8 @@ def create_app() -> FastAPI:
         return FileResponse(PAGES / "set-password.html")
 
     @app.get("/chat")
-    async def chat(account: Employee) -> HTMLResponse:
-        return _placeholder("Chat", account.email)
+    async def chat_page(account: Employee) -> FileResponse:
+        return FileResponse(PAGES / "chat.html")
 
     @app.get("/hr")
     async def hr(account: HRUser) -> FileResponse:
@@ -78,12 +83,6 @@ def create_app() -> FastAPI:
         return {"code": created.token}
 
     return app
-
-
-def _placeholder(title: str, email: str) -> HTMLResponse:
-    """Stands in until the real chat page is built."""
-    page = (PAGES / "placeholder.html").read_text()
-    return HTMLResponse(page.replace("{title}", title).replace("{email}", escape(email)))
 
 
 app = create_app()
