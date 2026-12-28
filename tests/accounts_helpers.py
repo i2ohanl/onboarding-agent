@@ -20,6 +20,7 @@ class InMemoryAccountStore:
     def __init__(self) -> None:
         self.accounts: dict[str, Account] = {}
         self.hashes: dict[str, str] = {}
+        self.invites: dict[str, tuple[str, datetime]] = {}  # account id -> (token, expires at)
 
     async def insert(self, account: Account) -> None:
         for other in self.accounts.values():
@@ -42,12 +43,15 @@ class InMemoryAccountStore:
                 return SignInRecord(account=a, password_hash=self.hashes.get(a.id))
         return None
 
-    async def set_password_hash(self, account_id: str, password_hash: str) -> Account:
-        account = self._existing(account_id)
-        self.hashes[account_id] = password_hash
-        return account
-
-    def _existing(self, account_id: str) -> Account:
+    async def set_invite(self, account_id: str, token: str, expires_at: datetime) -> None:
         if account_id not in self.accounts:
             raise AccountNotFoundError(account_id)
-        return self.accounts[account_id]
+        self.invites[account_id] = (token, expires_at)
+
+    async def use_invite(self, token: str, password_hash: str, now: datetime) -> Account | None:
+        for account_id, (saved, expires_at) in self.invites.items():
+            if saved == token and expires_at > now:
+                del self.invites[account_id]
+                self.hashes[account_id] = password_hash
+                return self.accounts[account_id]
+        return None

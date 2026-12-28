@@ -4,7 +4,7 @@ failures (offline). The contract runs against MongoDB in test_integration_accoun
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from accounts_helpers import InMemoryAccountStore, make_account
+from accounts_helpers import NOW, InMemoryAccountStore, make_account
 from accounts_store_contract import AccountStoreContract
 from pymongo.errors import ConnectionFailure, DuplicateKeyError
 
@@ -27,13 +27,14 @@ def mongo_store(**methods) -> MongoAccountStore:
     ("insert_one", lambda s: s.insert(make_account())),
     ("find_one", lambda s: s.get("a")),
     ("find_one", lambda s: s.find_for_sign_in("priya.shah@larkspur.example")),
-    ("find_one_and_update", lambda s: s.set_password_hash("a", "secret-hash")),
+    ("update_one", lambda s: s.set_invite("a", "secret-token", NOW)),
+    ("find_one_and_update", lambda s: s.use_invite("secret-token", "secret-hash", NOW)),
 ])
 async def test_an_outage_is_a_store_error_not_a_missing_account(method, call):
     store = mongo_store(**{method: AsyncMock(side_effect=ConnectionFailure("down"))})
     with pytest.raises(AccountStoreError) as caught:
         await call(store)
-    assert "secret-hash" not in str(caught.value)
+    assert "secret" not in str(caught.value)
 
 
 @pytest.mark.parametrize("details, named", [

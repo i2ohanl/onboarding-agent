@@ -7,8 +7,8 @@ import asyncio
 import uuid
 
 import pytest
-from accounts_helpers import make_account
-from accounts_store_contract import AccountStoreContract
+from accounts_helpers import NOW, make_account
+from accounts_store_contract import LATER, AccountStoreContract
 
 from onboarding_agent.accounts.store import AccountExistsError, MongoAccountStore
 from onboarding_agent.storage.mongo import connect
@@ -39,3 +39,10 @@ class TestMongoAccountStore(AccountStoreContract):
         results = await asyncio.gather(*(store.insert(make_account()) for _ in range(5)), return_exceptions=True)
         assert results.count(None) == 1
         assert sum(isinstance(r, AccountExistsError) for r in results) == 4
+
+    async def test_an_invite_used_several_times_at_once_works_once(self, store):
+        account = make_account()
+        await store.insert(account)
+        await store.set_invite(account.id, "token", LATER)
+        results = await asyncio.gather(*(store.use_invite("token", f"hash-{i}", NOW) for i in range(5)))
+        assert sum(r is not None for r in results) == 1

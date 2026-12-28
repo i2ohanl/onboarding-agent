@@ -3,11 +3,15 @@ a ``store`` fixture (in-memory fake, or MongoDB for the opt-in integration run).
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
-from accounts_helpers import make_account
+from accounts_helpers import NOW, make_account
 
 from onboarding_agent.accounts.store import AccountExistsError, AccountNotFoundError
 from onboarding_agent.models.accounts.account import Role
+
+LATER = NOW + timedelta(hours=1)
 
 
 class AccountStoreContract:
@@ -47,13 +51,33 @@ class AccountStoreContract:
             await store.insert(make_account(email=f"{name}@larkspur.example", roles=(Role.HR,), employee_id=None))
         assert (await store.find_for_sign_in("ben@larkspur.example")).account.employee_id is None
 
-    async def test_password_hash_is_saved_and_replaced(self, store):
+    async def test_an_invite_sets_the_password_once(self, store):
         account = make_account()
         await store.insert(account)
-        assert await store.set_password_hash(account.id, "first") == account
-        await store.set_password_hash(account.id, "second")
-        assert (await store.find_for_sign_in(account.email)).password_hash == "second"
+        await store.set_invite(account.id, "token", LATER)
+        assert await store.use_invite("token", "hash", NOW) == account
+        assert await store.use_invite("token", "other", NOW) is None
+        found = await store.find_for_sign_in(account.email)
+        assert found.account == account and found.password_hash == "hash"
 
-    async def test_changing_an_unknown_account_is_refused(self, store):
+    async def test_a_new_invite_replaces_the_old_one(self, store):
+        account = make_account()
+        await store.insert(account)
+        await store.set_invite(account.id, "old", LATER)
+        await store.set_invite(account.id, "new", LATER)
+        assert await store.get(account.id) == account  # reads fine while an invite is waiting
+        assert (await store.find_for_sign_in(account.email)).account == account
+        assert await store.use_invite("old", "hash", NOW) is None
+        assert await store.use_invite("new", "hash", NOW) == account
+
+    async def test_an_expired_or_unknown_invite_changes_nothing(self, store):
+        account = make_account()
+        await store.insert(account)
+        await store.set_invite(account.id, "token", LATER)
+        assert await store.use_invite("token", "hash", LATER) is None
+        assert await store.use_invite("nope", "hash", NOW) is None
+        assert (await store.find_for_sign_in(account.email)).password_hash is None
+
+    async def test_inviting_an_unknown_account_is_refused(self, store):
         with pytest.raises(AccountNotFoundError):
-            await store.set_password_hash("nope", "hash")
+            await store.set_invite("nope", "token", LATER)

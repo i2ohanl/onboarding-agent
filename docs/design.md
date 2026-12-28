@@ -38,7 +38,7 @@ onboarding-agent/
 │   │   │   ├── conversations.py  #     user-owned: conversations (reads always per employee)
 │   │   │   └── action_log.py     #     org-owned: the action log
 │   │   ├── wiring.py             #   config -> a ready agent (shared by the CLI and, later, the chat API)
-│   │   ├── cli.py                #   terminal chat: the first client of the event stream
+│   │   ├── cli.py                #   terminal chat: the first client of the event stream; --set-password
 │   │   └── tools/                #   what the model can call; the employee always comes from the session
 │   │       ├── base.py           #     DirectTool (runs at once) / ConfirmedTool (propose, then execute)
 │   │       ├── policies.py       #     search_policies
@@ -53,7 +53,7 @@ onboarding-agent/
 │   │   ├── store.py              #   MongoDB: plans + events in one transaction, version check
 │   │   ├── view.py               #   a plan as read: + blocked, waiting on, due status
 │   │   ├── service.py            #   create / get (refresh) / complete / skip; HR + ticketing via adapters
-│   │   └── cli.py                #   create / show / complete / skip / events / list
+│   │   └── cli.py                #   HR: create / show / complete / skip / events / list / invite / invite-hr / new-code
 │   ├── policies/                 # [3] policy ingestion and search
 │   │   ├── parsing.py            #   PDF/DOCX/Markdown → sections (heading path + text, or page)
 │   │   ├── chunking.py           #   sections → passages within a length cap, never across sections
@@ -62,9 +62,10 @@ onboarding-agent/
 │   │   ├── ingest.py             #   validate → parse → chunk → embed → store
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
-│   ├── accounts/                 # sign-in (MVP plan in TODO.md; invites and the API come next)
+│   ├── accounts/                 # sign-in (MVP plan in TODO.md; the API comes next)
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
-│   │   └── store.py              #   MongoDB: accounts; one per email and per employee
+│   │   ├── store.py              #   MongoDB: accounts; one per email and per employee
+│   │   └── invites.py            #   create accounts, one-time codes to set a password
 │   ├── storage/mongo.py          # MongoDB connection from MONGODB_URI / MONGODB_DB
 │   ├── config_loader.py          # YAML → models, cross-file checks, env-var credentials
 │   ├── utils/speech.py           # speakable text (lists, field names, dates); used by adapters and the agent
@@ -193,4 +194,5 @@ Later phases add `api/`, `web/` and `eval/`.
 |---|---|
 | **An account is separate from the employee record and stores the `employee_id`** | The HR system owns the employee; we own the account. Emails change, so the link can't depend on them. An HR user may have no employee record. |
 | **The password hash isn't a field of `Account`; only `find_for_sign_in` returns it** | HR will see lists of accounts. What isn't in the model can't leak into a response or a log. |
+| **The invite is stored on the account, not in its own collection** | A new invite replaces the old one, and using it sets the password and removes the invite in one update, so it works once. |
 | **Passwords hashed with Python's built-in `scrypt`** | No extra package, and at about 16 MB per hash it fits the 1 GiB server. |

@@ -34,6 +34,7 @@ Goal: replace the terminal commands with web interfaces, each at its own address
 
 ### Needs a decision
 
+- **Giving one person both roles.** An account can hold both, but nothing sets that up yet: inviting someone who already has an account is refused. Matters from: HR portal, if the demo's HR user should also have a chat.
 - **New dependencies to approve:** `fastapi`, `uvicorn`, `python-multipart` (policy uploads); React + TypeScript + Vite for the web pages.
 - **Domain name.** Needed for `chat.`, `hr.` and `desk.` addresses with HTTPS.
 
@@ -42,8 +43,8 @@ Goal: replace the terminal commands with web interfaces, each at its own address
 One unit at a time, with a review after each.
 
 1. [ ] **API base and sign-in**, in three units:
-   - [x] accounts: model, password hashing, MongoDB storage (built 2026-12-28, awaiting review);
-   - [ ] invites: one-time links, and the command for the first HR account;
+   - [x] accounts: model, password hashing, MongoDB storage (built 2026-12-28);
+   - [x] invites: one-time codes (the pages will turn them into links), and the command for the first HR account (built 2026-12-29, awaiting review);
    - [ ] API and sessions: FastAPI with sign in, sign out, "who am I", role checks and a health check. The employee id always comes from the session.
 2. [ ] **Chat API:** stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
 3. [ ] **Sign-in and chat pages** (chat replaces `agent.cli`): streaming answers, citations, confirm/decline cards, "my plan" panel.

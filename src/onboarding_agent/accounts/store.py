@@ -3,16 +3,16 @@
 MongoDB itself guarantees one account per email and one per employee (unique
 indexes), so two HR users adding the same person at once can't create two.
 
-The password hash sits in the same document but never in ``Account``. Only
-``find_for_sign_in`` returns it.
-
-No version numbers, unlike plans: the only change sets one field in a single
-update, so there's no read-then-write to protect.
+The password hash and the current invite sit in the same document but never in
+``Account``. Keeping the invite there means a new one replaces the old, and
+using one sets the password and removes the invite in a single update, so it
+can't work twice.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Protocol
 
 from pymongo import ReturnDocument
@@ -27,7 +27,8 @@ ACCOUNTS = "accounts"
 assert Account.__data_owner__ is DataOwner.ORG  # HR manages accounts
 
 _HASH = "password_hash"
-_ACCOUNT_ONLY = {"_id": 0, _HASH: 0}
+_INVITE = "invite"
+_ACCOUNT_ONLY = {"_id": 0, _HASH: 0, _INVITE: 0}
 
 
 class AccountStoreError(Exception):
@@ -59,7 +60,11 @@ class AccountStore(Protocol):
 
     async def find_for_sign_in(self, email: str) -> SignInRecord | None: ...
 
-    async def set_password_hash(self, account_id: str, password_hash: str) -> Account: ...
+    async def set_invite(self, account_id: str, token: str, expires_at: datetime) -> None: ...
+
+    async def use_invite(self, token: str, password_hash: str, now: datetime) -> Account | None:
+        """Set the password and remove the invite. None if the invite is unknown, used or expired."""
+        ...
 
 
 class MongoAccountStore:
@@ -99,7 +104,7 @@ class MongoAccountStore:
         except ValueError:
             return None  # not an email, so nobody has it
         try:
-            doc = await self._accounts.find_one({"email": key}, {"_id": 0})
+            doc = await self._accounts.find_one({"email": key}, {"_id": 0, _INVITE: 0})
         except PyMongoError as exc:
             raise AccountStoreError(f"couldn't look up an account: {exc}") from exc
         if doc is None:
@@ -107,17 +112,26 @@ class MongoAccountStore:
         password_hash = doc.pop(_HASH, None)
         return SignInRecord(account=Account.model_validate(doc), password_hash=password_hash)
 
-    async def set_password_hash(self, account_id: str, password_hash: str) -> Account:
+    async def set_invite(self, account_id: str, token: str, expires_at: datetime) -> None:
+        try:
+            result = await self._accounts.update_one(
+                {"_id": account_id}, {"$set": {_INVITE: {"token": token, "expires_at": expires_at}}}
+            )
+        except PyMongoError as exc:
+            raise AccountStoreError(f"couldn't save an invite for account {account_id}: {exc}") from exc
+        if result.matched_count == 0:
+            raise AccountNotFoundError(account_id)
+
+    async def use_invite(self, token: str, password_hash: str, now: datetime) -> Account | None:
         try:
             doc = await self._accounts.find_one_and_update(
-                {"_id": account_id}, {"$set": {_HASH: password_hash}},
+                {f"{_INVITE}.token": token, f"{_INVITE}.expires_at": {"$gt": now}},
+                {"$set": {_HASH: password_hash}, "$unset": {_INVITE: ""}},
                 projection=_ACCOUNT_ONLY, return_document=ReturnDocument.AFTER,
             )
         except PyMongoError as exc:
-            raise AccountStoreError(f"couldn't save the password for account {account_id}: {exc}") from exc
-        if doc is None:
-            raise AccountNotFoundError(account_id)
-        return Account.model_validate(doc)
+            raise AccountStoreError(f"couldn't use an invite: {exc}") from exc
+        return None if doc is None else Account.model_validate(doc)
 
 
 def already_exists(account: Account, *, by_employee: bool) -> AccountExistsError:
