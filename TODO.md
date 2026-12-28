@@ -48,7 +48,7 @@ One unit at a time, with a review after each.
 2. [ ] **Chat API:** stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
 3. [ ] **Chat page** (replaces `agent.cli`), and a page for setting a password from an invite: streaming answers, citations, confirm/decline cards, "my plan" panel.
 4. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
-5. [ ] **HR portal** (replaces `onboarding.cli` and `policies.cli`): people, invites and plans first, then policy upload. No route to conversations.
+5. [ ] **HR portal** (replaces `onboarding.cli` and `policies.cli`): generating sign-in codes works (2026-12-29); still to do: people and plans first, then policy upload. No route to conversations.
 6. [ ] **Service desk page** (replaces `scripts/demo_desk.py`): a small separate app outside `src/`, sharing the ticket file, with its own login.
 7. [ ] **Full walkthrough:** the `docs/demo.md` script done entirely in browsers.
 

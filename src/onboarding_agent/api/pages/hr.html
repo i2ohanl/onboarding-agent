@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR portal</title>
+<style>
+  body { font: 16px system-ui, sans-serif; max-width: 40rem; margin: 10vh auto; padding: 0 1rem; }
+  input, button { font: inherit; padding: .4rem .6rem; }
+  code { overflow-wrap: anywhere; }
+  #error { color: #b00020; }
+</style>
+<h1>HR portal</h1>
+<form>
+  <label for="employee">Employee ID</label>
+  <input id="employee" placeholder="HR-EMP-00001" required autofocus>
+  <button>Generate code</button>
+</form>
+<p id="result" hidden><code id="code"></code> <button id="copy">Copy</button></p>
+<p id="error" role="alert"></p>
+<button id="sign-out">Sign out</button>
+<script>
+  const $ = (id) => document.getElementById(id);
+  document.querySelector("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("result").hidden = true;
+    $("error").textContent = "";
+    try {
+      const response = await fetch("/api/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employee_id: $("employee").value }),
+      });
+      if (response.status === 401) return location.href = "/";
+      if (response.status >= 500) throw new Error();
+      const body = await response.json();
+      if (!response.ok) return $("error").textContent = body.detail;
+      $("code").textContent = body.code;
+      $("copy").textContent = "Copy";
+      $("result").hidden = false;
+    } catch {
+      $("error").textContent = "Something went wrong. Please try again.";
+    }
+  });
+  $("copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("code").textContent);
+    $("copy").textContent = "Copied";
+  });
+  $("sign-out").addEventListener("click", async () => {
+    await fetch("/api/sign-out", { method: "POST" });
+    location.href = "/";
+  });
+</script>
+</html>

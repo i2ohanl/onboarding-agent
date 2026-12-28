@@ -48,11 +48,10 @@ async def test_an_employee_is_invited_at_their_work_email_and_sets_a_password(in
     assert await verify_password(GOOD, (await store.find_for_sign_in("priya@larkspur.example")).password_hash)
 
 
-async def test_an_employee_without_an_email_needs_one_given(invites):
+async def test_an_employee_without_an_email_is_refused(invites, store):
     with pytest.raises(InviteError, match="Sam Ortega has no email"):
         await invites.invite_employee("HR-EMP-00003")
-    invite = await invites.invite_employee("HR-EMP-00003", "sam@larkspur.example")
-    assert invite.account.email == "sam@larkspur.example"
+    assert not store.accounts
 
 
 async def test_an_unknown_employee_is_refused(invites, store):
@@ -78,8 +77,8 @@ async def test_a_bad_email_is_explained(invites):
         await invites.invite_hr("anna")
 
 
-async def test_inviting_someone_twice_is_refused(invites):
-    await invites.invite_employee("HR-EMP-00001")
+async def test_an_email_that_belongs_to_another_account_is_refused(invites):
+    await invites.invite_hr("priya@larkspur.example")
     with pytest.raises(AccountExistsError):
         await invites.invite_employee("HR-EMP-00001")
 
@@ -108,21 +107,17 @@ async def test_a_rejected_password_can_be_tried_again(invites):
     await invites.accept(invite.token, GOOD)
 
 
-async def test_renewing_replaces_the_code_and_the_forgotten_password(invites, store):
-    first = await invites.invite_hr("anna@larkspur.example")
-    second = await invites.renew("anna@larkspur.example")
+async def test_inviting_again_replaces_the_code_and_the_forgotten_password(invites, store):
+    first = await invites.invite_employee("HR-EMP-00001")
+    second = await invites.invite_employee("HR-EMP-00001")
+    assert second.account == first.account and len(store.accounts) == 1
     with pytest.raises(InviteError):
         await invites.accept(first.token, GOOD)
     await invites.accept(second.token, GOOD)
-    await invites.accept((await invites.renew("anna@larkspur.example")).token, "a different password")
-    stored = (await store.find_for_sign_in("anna@larkspur.example")).password_hash
+    await invites.accept((await invites.invite_employee("HR-EMP-00001")).token, "a different password")
+    stored = (await store.find_for_sign_in("priya@larkspur.example")).password_hash
     assert await verify_password("a different password", stored)
     assert not await verify_password(GOOD, stored)
-
-
-async def test_renewing_an_unknown_email_is_refused(invites):
-    with pytest.raises(InviteError, match="no account for nobody@larkspur.example"):
-        await invites.renew("nobody@larkspur.example")
 
 
 async def test_the_code_stays_out_of_logs(invites):

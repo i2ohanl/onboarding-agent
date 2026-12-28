@@ -40,25 +40,16 @@ def code_in(output: str) -> str:
 
 def test_first_hr_user_from_invite_to_password(run):
     status, out, _ = run("invite-hr", "anna@larkspur.example")
-    assert status == 0 and "anna@larkspur.example (hr)" in out and "until Thu 31 Dec 09:00 UTC" in out
+    assert status == 0 and "HR account for anna@larkspur.example" in out and "until Thu 31 Dec 09:00 UTC" in out
     status, out, _ = run("--set-password", code_in(out))
     assert status == 0 and "password set for anna@larkspur.example" in out
-
-
-def test_employee_invite_and_new_code(run):
-    _, first, _ = run("invite", "HR-EMP-00001")
-    assert "priya@larkspur.example (employee)" in first
-    _, second, _ = run("new-code", "priya@larkspur.example")
-    assert run("--set-password", code_in(first))[0] == 1
-    assert run("--set-password", code_in(second))[0] == 0
 
 
 def test_problems_are_one_line_and_exit_1(run):
     _, out, _ = run("invite-hr", "anna@larkspur.example")
     assert run("--set-password", code_in(out), password="short") == (
         1, "", "✗ Please use at least 12 characters. A few unrelated words work well.\n")
-    assert run("invite-hr", "anna@larkspur.example")[2] == "✗ There's already an account for anna@larkspur.example.\n"
-    assert run("invite", "HR-EMP-99999")[0] == 1
+    assert run("invite-hr", "anna")[2] == "✗ Can't invite anna: that isn't a valid email address.\n"
 
 
 @pytest.mark.parametrize("argv", [[], ["HR-EMP-00001", "--set-password", "abc"]])

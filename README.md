@@ -156,16 +156,14 @@ uv run python scripts/demo_desk.py list                                   # open
 uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; the next `show` marks laptop-setup done
 ```
 
-Signing in on the web needs only MongoDB. Create an account and set its password:
+Signing in on the web needs only MongoDB. Create the first HR account and set its password:
 
 ```bash
 uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example           # the first HR user; prints a one-time code
-uv run python -m onboarding_agent.onboarding.cli invite HR-EMP-00001                       # an employee, from their HR record
-uv run python -m onboarding_agent.onboarding.cli new-code priya.shah@larkspur.example      # forgotten password or expired code
 uv run python -m onboarding_agent.agent.cli --set-password <code>                          # use a code to choose a password
 ```
 
-Then start the web app and open http://localhost:8000. Employees land on the chat page and HR on the portal (both placeholders for now):
+Then start the web app and open http://localhost:8000. On the HR page, enter an employee ID to get a code for that person: it creates their account, or replaces a forgotten password. They use it with `--set-password` above. Employees land on the chat page, which is a placeholder for now:
 
 ```bash
 uv run uvicorn onboarding_agent.api.app:app --reload

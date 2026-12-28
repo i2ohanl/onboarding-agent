@@ -1,7 +1,9 @@
 import httpx
 import pytest
 from accounts_helpers import NOW, InMemoryAccountStore, make_account
+from onboarding_helpers import FakeHR
 
+from onboarding_agent.accounts.invites import InviteService
 from onboarding_agent.accounts.passwords import hash_password
 from onboarding_agent.api.app import create_app
 from onboarding_agent.models.accounts.account import Role
@@ -12,7 +14,7 @@ ANNA = "anna@larkspur.example"
 
 
 @pytest.fixture
-async def browser():
+async def browser(london_employee):
     """Keeps cookies between requests. Priya is an employee, Anna is HR, Sam hasn't set a password."""
     store = InMemoryAccountStore()
     password_hash = await hash_password(GOOD)
@@ -24,6 +26,7 @@ async def browser():
             store.hashes[account.id] = password_hash
     app = create_app()
     app.state.accounts = store
+    app.state.invites = InviteService(store, FakeHR(london_employee.model_copy(update={"email": PRIYA})))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
         yield client
 
@@ -37,7 +40,7 @@ async def test_each_role_lands_on_its_own_page_and_cannot_open_the_other(browser
     assert (await sign_in(browser, email)).status_code == 204
     assert (await browser.get("/")).headers["location"] == own
     page = await browser.get(own)
-    assert page.status_code == 200 and email in page.text
+    assert page.status_code == 200 and "Sign out" in page.text
     assert (await browser.get(other)).status_code == 403
 
 
@@ -64,3 +67,24 @@ async def test_signing_out_ends_the_session(browser):
     assert not browser.cookies
     browser.cookies.set("session", token)  # a copy of the old cookie doesn't work either
     assert (await browser.get("/chat")).status_code == 401
+
+
+async def test_hr_generates_a_code_that_resets_an_employees_password(browser):
+    await sign_in(browser, ANNA)
+    response = await browser.post("/api/invites", json={"employee_id": " HR-EMP-00001 "})
+    assert response.status_code == 200
+    await browser._transport.app.state.invites.accept(response.json()["code"], "a different password")
+    assert (await sign_in(browser, PRIYA, "a different password")).status_code == 204
+
+
+async def test_a_code_for_an_unknown_employee_is_explained(browser):
+    await sign_in(browser, ANNA)
+    response = await browser.post("/api/invites", json={"employee_id": "HR-EMP-99999"})
+    assert response.status_code == 400 and "no employee HR-EMP-99999" in response.json()["detail"]
+
+
+async def test_only_hr_can_generate_codes(browser):
+    invite = {"employee_id": "HR-EMP-00001"}
+    assert (await browser.post("/api/invites", json=invite)).status_code == 401
+    await sign_in(browser, PRIYA)
+    assert (await browser.post("/api/invites", json=invite)).status_code == 403

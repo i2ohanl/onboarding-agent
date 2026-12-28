@@ -53,7 +53,7 @@ onboarding-agent/
 │   │   ├── store.py              #   MongoDB: plans + events in one transaction, version check
 │   │   ├── view.py               #   a plan as read: + blocked, waiting on, due status
 │   │   ├── service.py            #   create / get (refresh) / complete / skip; HR + ticketing via adapters
-│   │   └── cli.py                #   HR: create / show / complete / skip / events / list / invite / invite-hr / new-code
+│   │   └── cli.py                #   HR: create / show / complete / skip / events / list / invite-hr
 │   ├── policies/                 # [3] policy ingestion and search
 │   │   ├── parsing.py            #   PDF/DOCX/Markdown → sections (heading path + text, or page)
 │   │   ├── chunking.py           #   sections → passages within a length cap, never across sections
@@ -63,9 +63,9 @@ onboarding-agent/
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
 │   ├── api/                      # the web server (FastAPI)
-│   │   ├── app.py                #   starts up, serves the pages
+│   │   ├── app.py                #   starts up, serves the pages, HR's invite action
 │   │   ├── auth.py               #   sign in / out, who's asking, role checks
-│   │   └── pages/                #   login page; placeholder for chat and HR
+│   │   └── pages/                #   login page, HR page; placeholder for chat
 │   ├── accounts/                 # who can sign in
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
 │   │   ├── store.py              #   MongoDB: accounts; one per email and per employee
