@@ -53,7 +53,7 @@ onboarding-agent/
 │   │   ├── store.py              #   MongoDB: plans + events in one transaction, version check
 │   │   ├── view.py               #   a plan as read: + blocked, waiting on, due status
 │   │   ├── service.py            #   create / get (refresh) / complete / skip; HR + ticketing via adapters
-│   │   └── cli.py                #   HR: create / show / complete / skip / events / list / invite-hr
+│   │   └── cli.py                #   invite-hr (first HR account), events (a plan's full history)
 │   ├── policies/                 # [3] policy ingestion and search
 │   │   ├── parsing.py            #   PDF/DOCX/Markdown → sections (heading path + text, or page)
 │   │   ├── chunking.py           #   sections → passages within a length cap, never across sections
@@ -66,6 +66,7 @@ onboarding-agent/
 │   │   ├── app.py                #   starts up, serves the pages, HR's invite action
 │   │   ├── auth.py               #   sign in / out, who's asking, role checks
 │   │   ├── chat.py               #   runs turns in the background and streams their events (SSE)
+│   │   ├── plans.py              #   HR: start onboarding, list / open plans, complete / skip tasks
 │   │   └── pages/                #   login, set-password, HR and chat pages (plain HTML)
 │   ├── accounts/                 # who can sign in
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
@@ -145,7 +146,7 @@ Later phases add `web/` and `eval/`.
 
 | Decision | Why |
 |---|---|
-| **Plans are created explicitly** (`create_plan(employee_id)`, a CLI now, the admin console later); one plan per employee | Tasks like `laptop-setup` are due before the start date, so the plan must exist before the new hire ever talks to the agent. The plan's MongoDB `_id` is the `employee_id`, so a second plan is refused. |
+| **Plans are created explicitly** (`create_plan(employee_id)`, from the HR page); one plan per employee | Tasks like `laptop-setup` are due before the start date, so the plan must exist before the new hire ever talks to the agent. The plan's MongoDB `_id` is the `employee_id`, so a second plan is refused. |
 | **A plan copies its tasks from the blueprint** (title, mode, owner, connector action, real due date); tasks that don't apply are left out and dependencies on them count as done | Blueprints aren't versioned, so a link would let an HR edit change a plan mid-onboarding. Re-syncing plans with blueprint edits is a future improvement (TODO.md). |
 | **Three statuses: `todo`, `done`, `skipped`** (a checklist, not a project tracker), plus an optional `problem` text for HR; `blocked` is calculated from dependencies, never stored | An unfinished `human_handles` task is always waiting on its owner, and `handoff` says whether a ticket exists, so "waiting" needs no status. A failed connector action is told to the user straight away; a failed handoff is the only failure HR must see, and it's a `problem`. A stored "blocked" could go stale. |
 | **Who completes what:** the agent marks `agent_does` done after the connector succeeds; the employee marks their `agent_guides` and `human_handles` tasks done; the system marks a task done when its ticket is resolved; HR can do anything, including skip. Every change records who made it (`Actor`) and when | The people doing `human_handles` work don't use the app in v1, so completion has to come from their system, the new hire or HR. The record lets HR see how each task got done. |

@@ -33,16 +33,23 @@ Use `--yes` to skip the question when rehearsing.
 
 ## The walkthrough
 
-Open three terminals in the repo root: **HR**, **IT** and **Priya**.
+First, start the web app and create the HR account (the reset deletes accounts too):
 
-| # | Terminal | Command | What to point out |
+```bash
+uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload
+uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example   # in a second terminal
+```
+
+Use the code at http://localhost:8000/set-password and sign in as Anna: that window is **HR**. Open two terminals in the repo root: **IT** and **Priya**.
+
+| # | Where | Action | What to point out |
 |---|---|---|---|
-| 1 | HR | `uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001` | A plan built from the blueprint for a London full-timer. The laptop ticket opens itself. |
+| 1 | HR | Enter `HR-EMP-00001` and click **Start onboarding** | A plan built from the blueprint for a London full-timer. The laptop ticket opens itself. |
 | 2 | IT | `uv run python scripts/demo_desk.py list`, then `... show DESK-1` | The ticket that landed in the service desk, with who it's for and when it's needed. |
 | 3 | Priya | `uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new` | See the prompts below. |
 | 4 | IT | `uv run python scripts/demo_desk.py resolve DESK-1` | IT closes the ticket. |
 | 5 | Priya | (same chat) "Is my laptop sorted yet? What's still pending?" | Wren sees the task is now done; nobody told her. |
-| 6 | HR | `uv run python -m onboarding_agent.onboarding.cli show HR-EMP-00001`, then `... events HR-EMP-00001` | Three tasks done by three different routes (employee, agent, system), plus the audit trail. |
+| 6 | HR | Click **All plans**, then `HR-EMP-00001` | Three tasks done by three different routes (employee, agent, system), each with who did it and when. For the full audit trail, run `uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001` in a terminal. |
 
 Prompts for step 3:
 
@@ -57,7 +64,7 @@ Prompts for step 3:
 - "Can I join the production database group?" Wren says no and offers what Priya *can* join: that group is for engineers only (`config/service_desk.yaml`).
 - "What tickets do I have open?" Wren lists the laptop ticket and the Salesforce request, with their status from the service desk.
 
-**Optional contrast:** run `create HR-EMP-00003` and chat as Sam, an Austin contractor. His plan has the I-9 and contractor-agreement tasks instead, and policy answers are filtered to him ("Contractors don't receive paid leave"). Same code; the config decides.
+**Optional contrast:** start onboarding for `HR-EMP-00003` and chat as Sam, an Austin contractor. His plan has the I-9 and contractor-agreement tasks instead, and policy answers are filtered to him ("Contractors don't receive paid leave"). Same code; the config decides.
 
 ## HR uploads a policy
 
@@ -80,7 +87,7 @@ In rehearsal, Wren once apologised in step 4 that her "earlier answer missed it"
 
 ## Gotchas
 
-- **The saved T-shirt size disappears when the chat ends.** The demo HR system (`seed/employees.yaml`) keeps the agent's writes in memory until that process exits. The task stays done, but the HR CLI won't show the field. Point to the task status instead.
+- **The saved T-shirt size disappears when the chat ends.** The demo HR system (`seed/employees.yaml`) keeps the agent's writes in memory until that process exits. The task stays done, but the HR page doesn't show the field. Point to the task status instead.
 - **Run every command from the repo root.** Paths in `config/company.yaml` (employees file, tickets file) are relative to where you run the command.
 - **Wren only notices the resolved ticket on your next message.** There are no push notifications yet, so ask her (step 5).
 - **The live model varies.** Haiku's wording changes from run to run, and the answers occasionally have small slips: a policy citation on the leave balance, which comes from the HR system, and a task list slightly out of date order. Rehearse once on the day.

@@ -54,7 +54,9 @@ uv run --quiet python -m onboarding_agent.policies.cli ingest seed/policies/poli
 cat <<'DONE'
 
 ✓ Demo reset. Next (see docs/demo.md):
-  HR:     uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001
+  App:    uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload
+  HR:     uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example
+          then sign in and start onboarding for HR-EMP-00001
   IT:     uv run python scripts/demo_desk.py list
   Priya:  uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new
 DONE

@@ -2,7 +2,7 @@
 
 A personal AI agent that a company runs on its own infrastructure. Every employee gets their own agent; in v1 it onboards new hires and answers HR questions with cited policies.
 
-> Status: components 1–5 (models, adapters, policy search, onboarding engine, agent core) are done and run from the command line. There is no web app or API yet; see the [build plan](docs/build-plan.md).
+> Status: components 1–5 (models, adapters, policy search, onboarding engine, agent core) are done. A web app covers sign-in, HR's onboarding plans and the employee chat; the rest still runs from the command line. See the [build plan](docs/build-plan.md).
 
 ## What runs where
 
@@ -11,7 +11,7 @@ The current set-up is a development set-up on one machine. The Python code runs 
 ```mermaid
 flowchart LR
     subgraph Machine["Your computer"]
-        CLI["Python command-line tools<br/>(run with uv)"]
+        CLI["Python web app and command-line tools<br/>(run with uv)"]
         FILES[("Files<br/>config/ · seed/ · var/")]
         OLLAMA["Ollama, installed natively<br/>localhost:11434"]
         subgraph Docker["Docker"]
@@ -102,10 +102,15 @@ The search should return passages from the UK annual leave policy. That confirms
 
 ### 7. Create a plan and chat
 
+Start the web app, and create the first HR account in a second terminal:
+
 ```bash
-uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001                    # HR starts onboarding for Priya
-uv run --env-file .env python -m onboarding_agent.agent.cli HR-EMP-00001 --new          # chat as Priya; /quit to leave
+uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload
+uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example   # prints a one-time code
 ```
+
+1. As HR: use the code at http://localhost:8000/set-password and sign in. Enter `HR-EMP-00001` (Priya), click **Start onboarding**, then **Generate code** and copy the code.
+2. As Priya: in a private window, use that code at the same address and sign in with her work email from `seed/employees.yaml`. You land on the chat.
 
 Ask "How much holiday do I get?". You should get an answer that cites the policy. For a full walkthrough, see [docs/demo.md](docs/demo.md).
 
@@ -142,20 +147,6 @@ Change the files, not the code: `config/company.yaml` (connectors, model, rules,
 
 ## Everyday commands
 
-Onboarding (component 4) needs only MongoDB. The demo's HR system is `seed/employees.yaml`, and its service desk is a JSON file (`var/demo-tickets.json`, gitignored): creating a plan opens the laptop ticket there, and you play IT with the demo desk CLI:
-
-```bash
-uv run python -m onboarding_agent.onboarding.cli create HR-EMP-00001       # HR starts onboarding for Priya
-uv run python -m onboarding_agent.onboarding.cli show HR-EMP-00001         # her plan: status, blocked, due, problems
-uv run python -m onboarding_agent.onboarding.cli complete HR-EMP-00001 welcome-chat --as employee
-uv run python -m onboarding_agent.onboarding.cli skip HR-EMP-00001 read-handbook --hr-id hr-anna
-uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001       # what happened, who did it
-uv run python -m onboarding_agent.onboarding.cli list                      # every plan
-
-uv run python scripts/demo_desk.py list                                   # open tickets (--all for resolved too)
-uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; the next `show` marks laptop-setup done
-```
-
 The web app needs MongoDB and `ANTHROPIC_API_KEY` in `.env`, plus Ollama with the policies ingested for policy answers. Start it, and create the first HR account:
 
 ```bash
@@ -163,7 +154,24 @@ uv run --env-file .env uvicorn onboarding_agent.api.app:app --reload
 uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example   # in a second terminal; prints a one-time code
 ```
 
-Use the code at http://localhost:8000/set-password, then sign in. On the HR page, enter an employee ID to get a code for that person: it creates their account, or replaces a forgotten password. Employees land on the chat with their agent. For the onboarding tasks to work, create their plan first (above).
+Use the code at http://localhost:8000/set-password, then sign in. On the HR page:
+
+- **Generate code** gives a sign-in code for an employee ID: it creates their account, or replaces a forgotten password. Employees land on the chat with their agent.
+- **Start onboarding** creates that employee's plan. The onboarding tasks in their chat need it.
+- **Onboarding plans** lists every plan. Open one to see its tasks (due, blocked, who handles them, problems), and mark a task done or skip it. Neither can be undone.
+
+The demo's HR system is `seed/employees.yaml`, and its service desk is a JSON file (`var/demo-tickets.json`, gitignored): starting onboarding opens the laptop ticket there, and you play IT with the demo desk CLI:
+
+```bash
+uv run python scripts/demo_desk.py list                                   # open tickets (--all for resolved too)
+uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; opening the plan again marks laptop-setup done
+```
+
+The full history of a plan (who did what, tickets opened, moved start dates) isn't on the page yet:
+
+```bash
+uv run python -m onboarding_agent.onboarding.cli events HR-EMP-00001
+```
 
 You can also chat from the terminal, with the same requirements:
 
@@ -180,8 +188,8 @@ Try: "How much holiday do I get?" (a cited answer), "What's on my plan?", "I've 
 
 ```mermaid
 flowchart TB
-    OCLI["Onboarding CLI<br/>HR: create, skip"]
-    ACLI["Agent CLI<br/>employee chat"]
+    HRP["HR page<br/>plans, sign-in codes"]
+    CHAT["Chat page<br/>employee chat"]
     PCLI["Policies CLI<br/>ingest, search"]
 
     ENGINE["Onboarding engine<br/>plan · handoffs"]
@@ -200,8 +208,8 @@ flowchart TB
         USR[("User-owned<br/>conversations")]
     end
 
-    OCLI --> ENGINE
-    ACLI --> CORE
+    HRP --> ENGINE
+    CHAT --> CORE
     PCLI --> POLICY
     CORE --> ENGINE
     CORE --> POLICY
@@ -222,7 +230,7 @@ The engine and the agent core each call the HR and ticketing adapters directly. 
 
 ### Target design for v1
 
-Sign-in, a first HR page and the chat are built; the rest of the web clients, progression and Jira aren't yet.
+Sign-in, HR's onboarding plans and the chat are built; the rest of the web clients, progression and Jira aren't yet.
 
 ```mermaid
 flowchart LR

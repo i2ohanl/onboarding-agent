@@ -6,7 +6,7 @@
 Plays the signed-in employee (there's no sign-in yet). Picks up their latest
 conversation unless ``--new``. Needs MongoDB, Ollama (policy search) and
 ANTHROPIC_API_KEY; HR must have created the employee's plan first
-(``onboarding.cli create``) for the onboarding tools to have anything to do.
+(on the HR page) for the onboarding tools to have anything to do.
 
 This file only renders events and reads input: everything the agent does is in
 the core, so the chat API (component 7) gives the same behaviour.

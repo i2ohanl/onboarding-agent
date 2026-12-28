@@ -5,8 +5,8 @@
     uv run python scripts/demo_desk.py resolve DESK-1
 
 Works only when ``company.yaml`` uses the ``file`` ticketing adapter. A resolved
-ticket completes its onboarding task the next time the plan is read (the
-onboarding CLI's ``show``, or the employee's agent).
+ticket completes its onboarding task the next time the plan is read (on the
+HR page, or by the employee's agent).
 """
 
 from __future__ import annotations

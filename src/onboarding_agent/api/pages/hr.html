@@ -15,13 +15,21 @@
   #copy svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   #copy .done, #copy.copied .copy { display: none; }
   #copy.copied .done { display: block; }
-  #error { color: #b00020; }
+  #error, .bad { color: #b00020; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+  ul { list-style: none; margin: .75rem 0 1.5rem; padding: 0; }
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: .7rem 0; border-top: 1px solid #ddd; }
+  li > :first-child { flex: 1 1 18rem; }
+  li button { font-size: .85rem; }
+  .small { font-size: .85rem; color: #555; }
+  .small.bad { color: #b00020; }
 </style>
 <h1>HR portal</h1>
 <form>
   <label for="employee">Employee ID</label>
   <input id="employee" placeholder="HR-EMP-00001" required autofocus>
   <button>Generate code</button>
+  <button id="start">Start onboarding</button>
 </form>
 <div id="result" hidden>
   <code id="code"></code>
@@ -31,29 +39,147 @@
   </button>
 </div>
 <p id="error" role="alert"></p>
+<h2 id="heading"></h2>
+<div id="about" class="small"></div>
+<ul id="list"></ul>
 <button id="sign-out">Sign out</button>
 <script>
   const $ = (id) => document.getElementById(id);
+
+  // Calls the server; shows the problem and returns nothing if it didn't work.
+  async function call(method, path, body) {
+    $("error").textContent = "";
+    let problem = "Something went wrong. Please try again.";
+    try {
+      const response = await fetch(path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      });
+      if (response.status === 401) return void (location.href = "/");
+      const answer = await response.json();
+      if (response.ok) return answer;
+      if (typeof answer.detail === "string") problem = answer.detail;
+    } catch {}
+    $("error").textContent = problem;
+    $("error").scrollIntoView({ block: "nearest" });
+  }
+
   document.querySelector("form").addEventListener("submit", async (event) => {
     event.preventDefault();
     $("result").hidden = true;
-    $("error").textContent = "";
-    try {
-      const response = await fetch("/api/invites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ employee_id: $("employee").value }),
-      });
-      if (response.status === 401) return location.href = "/";
-      if (response.status >= 500) throw new Error();
-      const body = await response.json();
-      if (!response.ok) return $("error").textContent = body.detail;
-      $("code").textContent = body.code;
-      $("result").hidden = false;
-    } catch {
-      $("error").textContent = "Something went wrong. Please try again.";
+    const body = { employee_id: $("employee").value };
+    if (event.submitter === $("start")) {
+      $("start").disabled = true;
+      const view = await call("POST", "/api/plans", body);
+      $("start").disabled = false;
+      if (view) location.hash = view.plan.employee_id;
+      return;
     }
+    const invite = await call("POST", "/api/invites", body);
+    if (!invite) return;
+    $("code").textContent = invite.code;
+    $("result").hidden = false;
   });
+
+  // The part after # in the address is the open plan; without one, the list of plans.
+  const openPlan = () => decodeURIComponent(location.hash.slice(1));
+  const planPath = (id) => `/api/plans/${encodeURIComponent(id)}`;
+  const day = (date) => new Date(date).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric",
+    timeZone: date.length === 10 ? "UTC" : undefined,  // a calendar date is the same day everywhere
+  });
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  function add(parent, tag, text = "", className = "") {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.className = className;
+    parent.append(element);
+    return element;
+  }
+
+  async function load() {
+    const id = openPlan();
+    const answer = await call("GET", id ? planPath(id) : "/api/plans");
+    if (id !== openPlan()) return;  // moved on while it was loading
+    if (!answer) return clear();
+    id ? showPlan(answer) : showList(answer);
+  }
+
+  function clear() {
+    const id = openPlan();
+    $("list").replaceChildren();
+    $("about").replaceChildren();
+    $("heading").textContent = id ? `Plan for ${id}` : "Onboarding plans";
+    if (id) add($("about"), "a", "All plans").href = "#";
+  }
+
+  function progress(view) {
+    const count = (test) => view.tasks.filter(test).length;
+    const overdue = count((t) => t.due_status === "overdue");
+    const problems = count((t) => t.task.problem);
+    return [
+      `starts ${day(view.plan.start_date)}`,
+      `${count((t) => t.task.status !== "todo")} of ${view.tasks.length} finished`,
+      overdue && `${overdue} overdue`,
+      problems && plural(problems, "problem"),
+    ].filter(Boolean).join(" · ");
+  }
+
+  function showList(views) {
+    clear();
+    if (!views.length) $("about").textContent = "None yet. Enter an employee ID above to start one.";
+    for (const view of views) {
+      const row = add($("list"), "li");
+      add(add(row, "div"), "a", view.plan.employee_id).href = "#" + encodeURIComponent(view.plan.employee_id);
+      add(row, "span", progress(view), "small");
+    }
+  }
+
+  function showPlan(view) {
+    clear();
+    $("about").append(` · ${progress(view)}`);
+    for (const { task, waiting_on, due_status } of view.tasks) {
+      const row = add($("list"), "li");
+      const text = add(row, "div");
+      add(text, "div", task.title);
+      const todo = task.status === "todo";
+      if (todo) {
+        const due = { overdue: "Overdue, was due", due_today: "Due today," }[due_status] || "Due";
+        add(text, "div", `${due} ${day(task.due_date)}`, due_status === "overdue" ? "small bad" : "small");
+      } else {
+        const { kind, id } = task.status_changed_by;
+        const who = { hr: `by ${id}`, employee: "by the employee", agent: "by the agent", system: "automatically" }[kind];
+        add(text, "div", `${task.status === "done" ? "Done" : "Skipped"} ${who}, ${day(task.status_changed_at)}`, "small");
+      }
+      if (waiting_on.length && todo) add(text, "div", `Blocked, waiting on: ${waiting_on.join(", ")}`, "small");
+      if (task.owner) {
+        const owner = add(text, "div", `Handled by ${task.owner}`, "small");
+        if (task.handoff) {
+          owner.append(", ticket ");
+          if (task.handoff.url) add(owner, "a", task.handoff.ticket_id).href = task.handoff.url;
+          else owner.append(task.handoff.ticket_id);
+        }
+      }
+      if (task.problem) add(text, "div", `Problem: ${task.problem}`, "small bad");
+      if (!todo) continue;
+      for (const [label, action] of [["Mark done", "complete"], ["Skip", "skip"]]) {
+        const button = add(row, "button", label);
+        button.setAttribute("aria-label", `${label}: ${task.title}`);
+        button.onclick = async () => {
+          for (const b of $("list").querySelectorAll("button")) b.disabled = true;
+          const changed = await call("POST", `${planPath(view.plan.employee_id)}/tasks/${task.task_id}/${action}`);
+          if (openPlan() !== view.plan.employee_id) return;
+          if (changed) return showPlan(changed);
+          for (const b of $("list").querySelectorAll("button")) b.disabled = false;
+        };
+      }
+    }
+  }
+
+  addEventListener("hashchange", load);
+  load();
   $("copy").addEventListener("click", async () => {
     await navigator.clipboard.writeText($("code").textContent);
     $("copy").classList.add("copied");
