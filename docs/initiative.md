@@ -5,8 +5,8 @@ raise without being asked. Most of these items can't be built yet. Each one name
 what it waits on, so the feature can grow as those dependencies arrive (HR-defined
 triggers, personal preferences, agents for other actors, ...).
 
-The pipeline (trigger → decide → speak → deliver) is parked in README → Build
-plan, component 6. The design will be decided against the use cases marked
+The pipeline (trigger → decide → speak → deliver) is parked in
+[build-plan.md](build-plan.md), component 6. The design will be decided against the use cases marked
 **now**.
 
 Status key:

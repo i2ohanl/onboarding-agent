@@ -1,7 +1,7 @@
 # TODO — deferred decisions
 
 Unplanned things found while reviewing the code, which we chose not to handle yet.
-Planned work belongs in README → Build plan / Open questions, not here. The one exception is the MVP plan below.
+Planned work belongs in docs/build-plan.md, not here. The one exception is the MVP plan below.
 
 Each item: what it is, where it was found, status, and when it starts to matter.
 
@@ -139,7 +139,7 @@ The agent speaking first, persona and memory, Jira, XP, a manager portal, and ed
 - **Retrieval misses answers phrased in different words.**
   Found trying the demo policies (component 3).
   For "How much holiday do I get?", an Austin contractor's right answer (Contractor Guide → Time off, "Contractors don't receive paid leave") ranks 4th, below unrelated remote-work passages; for "Do I get paid time off?" it ranks 1st. Scores also don't separate relevant from irrelevant well (≈0.71–0.76 for both here), so a fixed score cut-off for "I don't know" won't work.
-  Planned (README → Build plan, component 5): the agent judges relevance and searches again with rephrased wording.
+  Planned (docs/build-plan.md, component 5): the agent judges relevance and searches again with rephrased wording.
   Still open: compare `qwen3-embedding:8b`; add keyword search alongside vectors for exact terms ("I-9", "P45"). Decide with the evaluation set (component 14).
 
 - **A finished task can't be reopened.**
@@ -226,7 +226,7 @@ The agent speaking first, persona and memory, Jira, XP, a manager portal, and ed
 - **Only stable layers in the system prompt; changing state goes in the messages.**
   Found reviewing `anthropic_llm.py` (caching). Requests are sent as tools → system → messages, and the cache only matches an identical start. A system layer that changes mid-conversation (plan progress "3 of 11 done", today's date, task status) makes the whole conversation history miss the cache on every call.
   Rule: system segments in order platform rules → company rules → persona, with nothing that changes during a conversation; changing state goes after the history. Done in `agent/prompt.py` (`system_prompt` takes no date or plan; `turn_context` carries them).
-  Done: the context note travels as the first part of the employee's message (README → component 5 decisions).
+  Done: the context note travels as the first part of the employee's message (docs/design.md → component 5 decisions).
   Still to check once real prompts run: caching silently does nothing if the cached part is under the model's minimum size, so confirm `cache_read_input_tokens` is above 0 (the agent logs usage at debug level).
   Implement in: first live runs.
 
@@ -247,7 +247,7 @@ The agent speaking first, persona and memory, Jira, XP, a manager portal, and ed
   Same for employee changes: v1 only follows a moved start date (due dates recalculated). A change of location, role or employment type would change which tasks apply (London → Austin swaps the right-to-work check for the I-9), but the plan keeps its original tasks.
 
 - **Mirror plan progress into the HR system.**
-  Decided planning component 4 (README open question 3): in v1, HR sees onboarding progress only in our admin console. Frappe has its own "Employee Onboarding" checklist, and HR would rather see one up-to-date picture in the system they already use, so long term both should always match.
+  Decided planning component 4 (docs/build-plan.md, open question 3): in v1, HR sees onboarding progress only in our admin console. Frappe has its own "Employee Onboarding" checklist, and HR would rather see one up-to-date picture in the system they already use, so long term both should always match.
   Future improvement: an optional HR-adapter capability that keeps the HR system's onboarding checklist in step with our plan (every task status change pushed). Optional, because not every HR system has an onboarding checklist.
 
 - **Handoffs land in the owner's own task list.**
@@ -256,10 +256,10 @@ The agent speaking first, persona and memory, Jira, XP, a manager portal, and ed
 
 - **Deadline reminders.**
   Decided planning component 4: not needed for the MVP. The engine works out each task's due status (upcoming / due today / overdue) from today's date whenever the plan is loaded, so the agent can answer "what's due?", but nobody is reminded proactively.
-  Now planned: the agent raising due-soon and overdue tasks when a chat opens is part of component 6 (initiative, README → Build plan). Still deferred: the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); a "due soon" status with its window as a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
+  Now planned: the agent raising due-soon and overdue tasks when a chat opens is part of component 6 (initiative, docs/build-plan.md). Still deferred: the web app shows a badge; overdue `human_handles` tasks reach HR (and later the owner's own agent); a "due soon" status with its window as a `company.yaml` setting; push channels (email, Teams) once they're in scope. Pushed reminders need a scheduler (new dependency) and per-location timezones (see "One timezone for the whole company").
 
 - **MCP.**
-  Decided planning component 5: tools run in-process in v1 (README → component 5 decisions). Two later uses:
+  Decided planning component 5: tools run in-process in v1 (docs/design.md → component 5 decisions). Two later uses:
   - expose our tools through a thin MCP server so other MCP clients (another internal agent) can use them. The employee id must come from the connection's authentication, never from tool input;
   - an MCP client in the core, so a company can plug in MCP servers it already runs (IT assets, wiki). Their read/write hints can't be trusted, so the company would mark which tools need confirmation in config.
   Needs the `mcp` package (dependency approval).
