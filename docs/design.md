@@ -62,7 +62,11 @@ onboarding-agent/
 │   │   ├── ingest.py             #   validate → parse → chunk → embed → store
 │   │   ├── search.py             #   search_policies(question, employee) → cited passages
 │   │   └── cli.py                #   ingest / search / list / delete from the command line
-│   ├── accounts/                 # sign-in (MVP plan in TODO.md; the API comes next)
+│   ├── api/                      # the web server (FastAPI)
+│   │   ├── app.py                #   starts up, serves the pages
+│   │   ├── auth.py               #   sign in / out, who's asking, role checks
+│   │   └── pages/                #   login page; placeholder for chat and HR
+│   ├── accounts/                 # who can sign in
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
 │   │   ├── store.py              #   MongoDB: accounts; one per email and per employee
 │   │   └── invites.py            #   create accounts, one-time codes to set a password
@@ -97,7 +101,7 @@ onboarding-agent/
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
 
-Later phases add `api/`, `web/` and `eval/`.
+Later phases add `web/` and `eval/`.
 
 ## Key design decisions (components 1–2)
 
@@ -196,3 +200,4 @@ Later phases add `api/`, `web/` and `eval/`.
 | **The password hash isn't a field of `Account`; only `find_for_sign_in` returns it** | HR will see lists of accounts. What isn't in the model can't leak into a response or a log. |
 | **The invite is stored on the account, not in its own collection** | A new invite replaces the old one, and using it sets the password and removes the invite in one update, so it works once. |
 | **Passwords hashed with Python's built-in `scrypt`** | No extra package, and at about 16 MB per hash it fits the 1 GiB server. |
+| **Who's signed in is a dictionary in memory** | The simplest thing that works on one server. A restart signs everyone out, which is fine for the MVP. |

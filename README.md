@@ -156,13 +156,19 @@ uv run python scripts/demo_desk.py list                                   # open
 uv run python scripts/demo_desk.py resolve DESK-1                         # IT resolves it; the next `show` marks laptop-setup done
 ```
 
-Accounts need only MongoDB. There's no sign-in page yet, so this creates them for later:
+Signing in on the web needs only MongoDB. Create an account and set its password:
 
 ```bash
 uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example           # the first HR user; prints a one-time code
 uv run python -m onboarding_agent.onboarding.cli invite HR-EMP-00001                       # an employee, from their HR record
 uv run python -m onboarding_agent.onboarding.cli new-code priya.shah@larkspur.example      # forgotten password or expired code
 uv run python -m onboarding_agent.agent.cli --set-password <code>                          # use a code to choose a password
+```
+
+Then start the web app and open http://localhost:8000. Employees land on the chat page and HR on the portal (both placeholders for now):
+
+```bash
+uv run uvicorn onboarding_agent.api.app:app --reload
 ```
 
 Chat with an employee's agent (component 5) needs MongoDB, Ollama with the policies ingested, a plan created as above, and `ANTHROPIC_API_KEY` in `.env`:
@@ -222,7 +228,7 @@ The engine and the agent core each call the HR and ticketing adapters directly. 
 
 ### Target design for v1
 
-The web clients, API, progression and Jira parts of this diagram aren't built yet.
+The web clients, API (apart from sign-in), progression and Jira parts of this diagram aren't built yet.
 
 ```mermaid
 flowchart LR

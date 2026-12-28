@@ -26,17 +26,16 @@ Goal: replace the terminal commands with web interfaces, each at its own address
   Why: a buyer will expect Microsoft, but new hires may need the app before IT creates their work account, so invites are useful either way, and most of the work is shared.
   - People sign in with their work email. The account stores the link to their employee id, because emails can change.
   - HR creates an account and passes on a one-time link (expires after 72 hours); the person sets a password. A forgotten password means a new link. The first HR account comes from a command on the server.
-  - Two roles, `employee` and `hr`. One person can have both, but signs in to each portal separately. HR never sees conversations, whatever their role.
-  - Sessions last up to 8 hours. The cookie holds only a random token that page scripts can't read.
+  - Two roles, `employee` and `hr`. HR never sees conversations, whatever their role.
+  - Kept minimal on purpose (2026-12-29): who's signed in is held in memory, with no time limit, so a server restart signs everyone out.
+  - Chat and the HR portal are one server at one address (`/chat`, `/hr`) with one sign-in. The service desk is a separate server.
   - Passwords are hashed with Python's built-in `scrypt`, at a setting using about 16 MB per sign-in (the VM has 1 GiB). A wrong password and an unknown email get the same error message.
-  - Changes are accepted only from the portal's own address.
-  - Checking who someone is stays separate from accounts, roles and sessions, so Microsoft only adds another way to do that step.
 
 ### Needs a decision
 
 - **Giving one person both roles.** An account can hold both, but nothing sets that up yet: inviting someone who already has an account is refused. Matters from: HR portal, if the demo's HR user should also have a chat.
-- **New dependencies to approve:** `fastapi`, `uvicorn`, `python-multipart` (policy uploads); React + TypeScript + Vite for the web pages.
-- **Domain name.** Needed for `chat.`, `hr.` and `desk.` addresses with HTTPS.
+- **New dependencies to approve:** `python-multipart` (policy uploads); React + TypeScript + Vite for the web pages.
+- **Domain name.** Needed for HTTPS: one address for the main app, one for the service desk.
 
 ### Step 1: Rounding off the edges
 
@@ -44,10 +43,10 @@ One unit at a time, with a review after each.
 
 1. [ ] **API base and sign-in**, in three units:
    - [x] accounts: model, password hashing, MongoDB storage (built 2026-12-28);
-   - [x] invites: one-time codes (the pages will turn them into links), and the command for the first HR account (built 2026-12-29, awaiting review);
-   - [ ] API and sessions: FastAPI with sign in, sign out, "who am I", role checks and a health check. The employee id always comes from the session.
+   - [x] invites: one-time codes (the pages will turn them into links), and the command for the first HR account (built 2026-12-29);
+   - [x] sign-in: FastAPI server, login page, sign out, role checks (built 2026-12-29, awaiting review). The employee id always comes from the session.
 2. [ ] **Chat API:** stream the existing typed events (SSE). A turn finishes and saves even if the browser closes; one turn at a time per conversation.
-3. [ ] **Sign-in and chat pages** (chat replaces `agent.cli`): streaming answers, citations, confirm/decline cards, "my plan" panel.
+3. [ ] **Chat page** (replaces `agent.cli`), and a page for setting a password from an invite: streaming answers, citations, confirm/decline cards, "my plan" panel.
 4. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
 5. [ ] **HR portal** (replaces `onboarding.cli` and `policies.cli`): people, invites and plans first, then policy upload. No route to conversations.
 6. [ ] **Service desk page** (replaces `scripts/demo_desk.py`): a small separate app outside `src/`, sharing the ticket file, with its own login.

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<body style="font: 16px system-ui, sans-serif; max-width: 40rem; margin: 10vh auto; padding: 0 1rem">
+<h1>{title}</h1>
+<p>Signed in as {email}. This page isn't built yet.</p>
+<button onclick="fetch('/api/sign-out', { method: 'POST' }).then(() => location.href = '/')">Sign out</button>
+</body>
+</html>

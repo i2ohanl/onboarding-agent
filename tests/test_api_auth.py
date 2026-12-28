@@ -1,0 +1,66 @@
+import httpx
+import pytest
+from accounts_helpers import NOW, InMemoryAccountStore, make_account
+
+from onboarding_agent.accounts.passwords import hash_password
+from onboarding_agent.api.app import create_app
+from onboarding_agent.models.accounts.account import Role
+
+GOOD = "correct horse battery"
+PRIYA = "priya.shah@larkspur.example"
+ANNA = "anna@larkspur.example"
+
+
+@pytest.fixture
+async def browser():
+    """Keeps cookies between requests. Priya is an employee, Anna is HR, Sam hasn't set a password."""
+    store = InMemoryAccountStore()
+    password_hash = await hash_password(GOOD)
+    for email, role, employee_id in ((PRIYA, Role.EMPLOYEE, "HR-EMP-00001"), (ANNA, Role.HR, None),
+                                     ("sam@larkspur.example", Role.EMPLOYEE, "HR-EMP-00003")):
+        account = make_account(email=email, roles=(role,), employee_id=employee_id, created_at=NOW)
+        await store.insert(account)
+        if not email.startswith("sam"):
+            store.hashes[account.id] = password_hash
+    app = create_app()
+    app.state.accounts = store
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
+        yield client
+
+
+async def sign_in(browser, email, password=GOOD):
+    return await browser.post("/api/sign-in", json={"email": email, "password": password})
+
+
+@pytest.mark.parametrize("email, own, other", [(PRIYA, "/chat", "/hr"), (ANNA, "/hr", "/chat")])
+async def test_each_role_lands_on_its_own_page_and_cannot_open_the_other(browser, email, own, other):
+    assert (await sign_in(browser, email)).status_code == 204
+    assert (await browser.get("/")).headers["location"] == own
+    page = await browser.get(own)
+    assert page.status_code == 200 and email in page.text
+    assert (await browser.get(other)).status_code == 403
+
+
+@pytest.mark.parametrize("email, password", [
+    (PRIYA, "wrong password"), ("nobody@larkspur.example", GOOD), ("not an email", GOOD), ("sam@larkspur.example", GOOD),
+])
+async def test_a_failed_sign_in_always_says_the_same(browser, email, password):
+    response = await sign_in(browser, email, password)
+    assert response.status_code == 401 and response.json()["detail"] == "That email and password don't match."
+    assert not browser.cookies
+
+
+async def test_signed_out_visitors_get_the_login_page_and_nothing_else(browser):
+    assert "<h1>Sign in</h1>" in (await browser.get("/")).text
+    assert (await browser.get("/chat")).status_code == 401
+    browser.cookies.set("session", "made-up")
+    assert (await browser.get("/chat")).status_code == 401
+
+
+async def test_signing_out_ends_the_session(browser):
+    await sign_in(browser, PRIYA)
+    token = browser.cookies["session"]
+    await browser.post("/api/sign-out")
+    assert not browser.cookies
+    browser.cookies.set("session", token)  # a copy of the old cookie doesn't work either
+    assert (await browser.get("/chat")).status_code == 401

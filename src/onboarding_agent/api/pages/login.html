@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+  body { font: 16px system-ui, sans-serif; max-width: 20rem; margin: 20vh auto; padding: 0 1rem; }
+  label, input, button { display: block; width: 100%; box-sizing: border-box; font: inherit; }
+  input, button { margin: .25rem 0 1rem; padding: .6rem; }
+  #error { color: #b00020; }
+</style>
+<h1>Sign in</h1>
+<form>
+  <label for="email">Work email</label>
+  <input id="email" type="email" autocomplete="username" required autofocus>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Sign in</button>
+  <p id="error" role="alert"></p>
+</form>
+<script>
+  const error = document.getElementById("error");
+  document.querySelector("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.textContent = "";
+    try {
+      const response = await fetch("/api/sign-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.value, password: password.value }),
+      });
+      if (response.ok) location.href = "/";
+      else error.textContent = response.status === 401 ? (await response.json()).detail : "Something went wrong. Please try again.";
+    } catch {
+      error.textContent = "I couldn't reach the server. Please try again.";
+    }
+  });
+</script>
+</html>
