@@ -110,6 +110,17 @@ class Connectors(StrictModel):
     calendar: ConnectorConfig = ConnectorConfig()
 
 
+class EmployeeOptions(StrictModel):
+    """What HR picks from when adding a hire. An empty list means any text is accepted.
+
+    Conditions match on the exact words, so a typo ("Londn") would quietly give
+    someone the wrong onboarding tasks and policies.
+    """
+
+    location: list[str] = []
+    employment_type: list[str] = []
+
+
 class CompanyConfig(StrictModel):
     company_name: str
     timezone: str = "UTC"
@@ -123,6 +134,7 @@ class CompanyConfig(StrictModel):
     )
     persona: Persona
     persona_limits: PersonaLimits = PersonaLimits()
+    employee_options: EmployeeOptions = EmployeeOptions()
     custom_fields: list[CustomFieldDef] = []
     progression: ProgressionConfig = ProgressionConfig()
 

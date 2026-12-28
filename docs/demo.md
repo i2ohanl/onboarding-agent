@@ -87,7 +87,7 @@ In rehearsal, Wren once apologised in step 4 that her "earlier answer missed it"
 
 ## Gotchas
 
-- **The saved T-shirt size disappears when the chat ends.** The demo HR system (`seed/employees.yaml`) keeps the agent's writes in memory until that process exits. The task stays done, but the HR page doesn't show the field. Point to the task status instead.
+- **The HR page doesn't show the saved T-shirt size.** It's stored in the employee's record in MongoDB; point to the task status instead.
 - **Run every command from the repo root.** Paths in `config/company.yaml` (employees file, tickets file) are relative to where you run the command.
 - **Wren only notices the resolved ticket on your next message.** There are no push notifications yet, so ask her (step 5).
 - **The live model varies.** Haiku's wording changes from run to run, and the answers occasionally have small slips: a policy citation on the leave balance, which comes from the HR system, and a task list slightly out of date order. Rehearse once on the day.

@@ -67,6 +67,7 @@ onboarding-agent/
 │   │   ├── auth.py               #   sign in / out, who's asking, role checks
 │   │   ├── chat.py               #   runs turns in the background and streams their events (SSE)
 │   │   ├── plans.py              #   HR: start onboarding, list / open plans, complete / skip tasks, history
+│   │   ├── employees.py          #   HR: add a hire
 │   │   └── pages/                #   login, set-password, HR and chat pages (plain HTML)
 │   ├── accounts/                 # who can sign in
 │   │   ├── passwords.py          #   hash and check passwords (scrypt)
@@ -81,7 +82,8 @@ onboarding-agent/
 │       ├── interfaces/           #   HRProvider, TicketingProvider, LLMProvider, EmbeddingProvider, Email/Calendar
 │       ├── providers/            #   real implementations, one per external system
 │       │   ├── frappe_hr.py      #     Frappe HR (REST /api/resource/...)
-│       │   ├── yaml_hr.py        #     employees from a YAML file (demo / local development; writes in memory)
+│       │   ├── mongo_hr.py       #     employees in our own MongoDB, started from a YAML file (the demo's HR system)
+│       │   ├── yaml_hr.py        #     employees from a YAML file (local development; writes in memory)
 │       │   ├── file_ticketing.py #     service desk in a JSON file (demo; locked, atomic writes)
 │       │   ├── anthropic_llm.py  #     Claude
 │       │   └── ollama_embeddings.py #  Ollama embeddings (address from OLLAMA_URL)
@@ -98,7 +100,7 @@ onboarding-agent/
 ├── docs/towards-a-personal-assistant.md # exploration: agenda, authority ladder, learning by watching
 ├── seed/policies/                # demo policies (Markdown) + policies.yaml manifest with audiences
 ├── seed/showcase/                # a Word policy HR uploads live in the demo (not loaded by the reset)
-├── seed/employees.yaml           # demo employees for the YAML HR adapter (the demo's HR system)
+├── seed/employees.yaml           # the demo's first employees, copied into MongoDB
 ├── docker-compose.yml            # local MongoDB (atlas-local, pinned); component 13 adds the rest
 └── tests/                        # test_integration_*.py are opt-in (pytest -m integration)
 ```
@@ -156,7 +158,10 @@ Later phases add `web/` and `eval/`.
 | **Events are written in the same transaction as the status change** (org-owned `events` collection, fixed catalog of event types); XP is calculated from them, not awarded by subscribers | No bus, no "award once" logic, nothing lost on a crash, and changed XP rules apply to past events automatically. |
 | **One document per plan, tasks inside; a `version` number guards against lost updates; conflicts retried automatically (up to 3 tries)** | Plans are small and always used whole. A write only succeeds if the version is still the one that was read, so two simultaneous changes can't overwrite each other. A retry re-reads the plan and re-checks the change; if it no longer makes sense ("already done by HR") that's the result, not an error. |
 | **`Ticket` gets `resolved: bool`** | Every service desk names its states differently ("Done", "Resolved", "Closed"). The adapter translates; the engine only asks "has IT finished this?". |
-| **`yaml_hr` provider for the demo** (`seed/employees.yaml`, re-read on every call; writes kept in memory) | Frappe hasn't been run live. A file-backed HR adapter makes the engine demo-able offline; swapping to Frappe (cloud or self-hosted) is a config change. Writes in memory so the app never rewrites a git-tracked seed file. |
+| **`mongo_hr` provider for the demo** (added 2026-12-29): records in our own `employees` collection; on first use, people in `seed/employees.yaml` who aren't there yet are added, and nobody already there is changed | HR needs to add hires, and the agent's updates must survive a restart; the YAML adapter can do neither. It's an ordinary adapter, so a company with a real HR system still just configures that instead. The database wins over the file, or a restart would undo changes. |
+| **`HRProvider.add_employee` is off by default; only `mongo_hr` supports it** | A company with its own HR system should add people there. It's called only by the HR page: it isn't in the list of actions a blueprint task can use, and the agent has no tool for it. The id is the next free number after `id_prefix`; two hires added at once can't get the same one. |
+| **Locations and employment types are picked from `employee_options`** | Blueprint and policy conditions match on the exact words, so a typo would quietly give a hire the wrong tasks and policies. |
+| **`yaml_hr` provider** (the demo's until `mongo_hr`) (`seed/employees.yaml`, re-read on every call; writes kept in memory) | Frappe hasn't been run live. A file-backed HR adapter makes the engine demo-able offline; swapping to Frappe (cloud or self-hosted) is a config change. Writes in memory so the app never rewrites a git-tracked seed file. |
 | **`get_plan` refreshes first:** moved start date, resolved tickets, handoffs not yet opened. If HR or ticketing is down, the refresh is skipped with a warning and the stored plan is returned | No scheduler needed, and no caller can forget to refresh. An outage never hides a plan, it only leaves it slightly behind. Creating a plan still fails loudly without HR. |
 | **Duplicate ticket after a crash: accepted for the POC** | The ticket and the plan can't share a transaction. The window is tiny and the worst case is IT closing a duplicate. Fixes logged in TODO.md. |
 

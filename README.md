@@ -32,7 +32,7 @@ flowchart LR
 | **Docker + MongoDB** | Stores policies and their vectors, onboarding plans, conversations and the action log | One container (`mongodb-atlas-local`), started by Docker Compose. Data is kept in Docker volumes. No password, so it only accepts connections from your own machine | `docker-compose.yml` |
 | **Ollama** | Turns policies and questions into vectors for search, using `qwen3-embedding:4b` | Installed natively, **not** in Docker: on a Mac, Docker can't use the GPU | `embeddings` in `config/company.yaml` |
 | **Anthropic API** | The model that chats (`claude-haiku-5-5`) | Cloud service; needs an API key and is billed by usage | `llm` in `config/company.yaml`, key in `.env` |
-| **HR system** (demo) | Employee records | A file, `seed/employees.yaml`. A Frappe HR adapter exists but hasn't been run against a live server | `connectors.hr` in `config/company.yaml` |
+| **HR system** (demo) | Employee records | The `employees` collection in MongoDB, starting from `seed/employees.yaml`. A Frappe HR adapter exists but hasn't been run against a live server | `connectors.hr` in `config/company.yaml` |
 | **Service desk** (demo) | IT tickets | A local file, `var/demo-tickets.json`, created when first needed | `connectors.ticketing` in `config/company.yaml` |
 
 **What leaves your machine:** only what the chat sends to Anthropic: the conversation, plus the employee, plan and policy details the agent needs to answer. Embedding and storage are local.
@@ -156,11 +156,12 @@ uv run python -m onboarding_agent.onboarding.cli invite-hr anna@larkspur.example
 
 Use the code at http://localhost:8000/set-password, then sign in. On the HR page:
 
+- **Add a new hire** creates their employee record and gives them the next free ID. The locations and employment types it offers are `employee_options` in `config/company.yaml`.
 - **Generate code** gives a sign-in code for an employee ID: it creates their account, or replaces a forgotten password. Employees land on the chat with their agent.
 - **Start onboarding** creates that employee's plan. The onboarding tasks in their chat need it.
 - **Onboarding plans** lists every plan. Open one to see its tasks (due, blocked, who handles them, problems), and mark a task done or skip it. Neither can be undone. **History** under the plan shows everything that happened, and who did it.
 
-The demo's HR system is `seed/employees.yaml`, and its service desk is a JSON file (`var/demo-tickets.json`, gitignored): starting onboarding opens the laptop ticket there, and you play IT with the demo desk CLI:
+The demo's employee records live in MongoDB. People in `seed/employees.yaml` are added the first time the app needs a record; after that, editing them in the file changes nothing until you run `scripts/demo_reset.sh`. The service desk is a JSON file (`var/demo-tickets.json`, gitignored): starting onboarding opens the laptop ticket there, and you play IT with the demo desk CLI:
 
 ```bash
 uv run python scripts/demo_desk.py list                                   # open tickets (--all for resolved too)
@@ -192,7 +193,7 @@ flowchart TB
 
     subgraph Adapters["Adapters"]
         TKT["Ticketing<br/>desk file"]
-        HR["HR<br/>yaml, frappe"]
+        HR["HR<br/>mongodb, yaml, frappe"]
         LLM["LLM<br/>Anthropic"]
         EMB["Embeddings<br/>Ollama"]
     end

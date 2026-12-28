@@ -33,13 +33,16 @@ embeddings:
   max_chunk_chars: 1800
 
 connectors:
-  # Demo: employees come from seed/employees.yaml (Frappe hasn't been run live yet).
+  # Demo: employee records live in our own MongoDB, starting from seed/employees.yaml
+  # (Frappe hasn't been run live yet). Once someone is in the database, the file no longer
+  # changes them.
   # To use Frappe HR (cloud or self-hosted), delete this block and uncomment the one below.
   hr:
     enabled: true
-    adapter: yaml
+    adapter: mongodb
     settings:
-      path: seed/employees.yaml
+      seed_path: seed/employees.yaml
+      id_prefix: HR-EMP-        # a new hire gets the next number, e.g. HR-EMP-00005
       writable_fields: [tshirt_size, dietary_requirements]
   # hr:
   #   enabled: true
@@ -99,6 +102,11 @@ persona_limits:
   allow_avatar_change: true
   allowed_tones: [warm, concise, playful]
   max_personality_notes_chars: 280
+
+# What HR picks from when adding a hire. Use the spellings the blueprint and policy conditions use.
+employee_options:
+  location: [London, Austin]
+  employment_type: [full_time, part_time, contractor]
 
 custom_fields:
   - name: tshirt_size

@@ -1,7 +1,8 @@
-# Demo employees for the YAML HR adapter (connectors.hr.adapter: yaml in config/company.yaml).
-# Stands in for an HR system until Frappe is connected. Edit freely: the file is re-read on
-# every request, so a changed start_date shows up straight away. Changes the agent makes
-# (e.g. a t-shirt size) are kept in memory only and never written back here.
+# The demo's first employees. The app copies them into MongoDB when it first needs an employee
+# (connectors.hr in config/company.yaml), and never writes back here.
+#
+# Adding a person here adds them after the next restart. Editing someone who's already in the
+# database changes nothing: run scripts/demo_reset.sh to start again from this file.
 #
 # Values must use the canonical spellings that blueprint and policy conditions use
 # (employment_type: full_time / part_time / contractor), and custom fields must be declared

@@ -6,7 +6,7 @@ import math
 from datetime import date
 from typing import Any, ClassVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from onboarding_agent.models.core.attributes import STANDARD_ATTRIBUTES, CustomFieldDef
 from onboarding_agent.models.core.common import DataOwner
@@ -37,6 +37,20 @@ class Employee(BaseModel):
         """
         value = getattr(self, name) if name in STANDARD_ATTRIBUTES else self.custom_fields.get(name)
         return value if isinstance(value, str) else None
+
+
+class NewEmployee(BaseModel):
+    """A hire HR is adding. No id: the HR system gives them one."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1)
+    email: str = Field(min_length=1)  # they sign in with it, so it can't be left out here
+    role: str = Field(min_length=1)
+    location: str = Field(min_length=1)
+    employment_type: str = Field(min_length=1)
+    start_date: date
+    manager_id: str | None = None
 
 
 _PY_TYPES: dict[str, tuple[type, ...]] = {

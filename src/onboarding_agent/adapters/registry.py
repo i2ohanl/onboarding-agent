@@ -39,6 +39,7 @@ from onboarding_agent.adapters.providers.anthropic_llm import AnthropicLLMProvid
 from onboarding_agent.adapters.providers.ollama_embeddings import OllamaEmbeddingProvider
 from onboarding_agent.adapters.providers.file_ticketing import FileTicketingProvider, FileTicketingSettings
 from onboarding_agent.adapters.providers.frappe_hr import FrappeHRProvider, FrappeSettings
+from onboarding_agent.adapters.providers.mongo_hr import MongoHRProvider, MongoHRSettings
 from onboarding_agent.adapters.providers.yaml_hr import YamlHRProvider, YamlHRSettings
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.config_loader import ConfigError, format_validation_error, resolve_credentials
@@ -54,6 +55,7 @@ class AdapterSpec:
 
 HR_ADAPTERS: dict[str, AdapterSpec] = {
     "frappe": AdapterSpec(FrappeSettings, FrappeHRProvider.from_config, ("api_key", "api_secret")),
+    "mongodb": AdapterSpec(MongoHRSettings, MongoHRProvider.from_config),  # our own records; address from MONGODB_URI
     "yaml": AdapterSpec(YamlHRSettings, YamlHRProvider.from_config),  # demo / local development
 }
 TICKETING_ADAPTERS: dict[str, AdapterSpec] = {

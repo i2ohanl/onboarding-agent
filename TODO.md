@@ -50,7 +50,10 @@ One unit at a time, with a review after each.
 4. [x] **Onboarding plans on the HR page** (built 2026-12-29): start an employee's onboarding, view their plan and its history, mark tasks done or skip them.
    The commands it replaces are gone from `onboarding.cli`; only `invite-hr` stays. No route to conversations.
 5. [ ] **Finish the chat page (next):** keep sources on old answers after a reload (today they disappear), add the "my plan" panel, then remove the terminal chat (`agent.cli`).
-6. [ ] **Employee records:** a MongoDB HR adapter, seeded from `seed/employees.yaml`, so HR can add hires and updates survive a restart.
+6. [x] **Employee records** (built 2026-12-29, before step 5), in two units:
+   - [x] a MongoDB HR adapter, seeded from `seed/employees.yaml`, so updates survive a restart;
+   - [x] a form on the HR page to add a hire. The app picks the employee ID.
+   Not covered: editing or removing someone, seeing a list of employees, and leave balances for new hires (they have none).
 7. [ ] **Policy upload on the HR page** (replaces `policies.cli`).
 8. [ ] **Service desk page** (replaces `scripts/demo_desk.py`): a small separate app outside `src/`, sharing the ticket file, with its own login.
 9. [ ] **Full walkthrough:** the `docs/demo.md` script done entirely in browsers.
@@ -102,6 +105,7 @@ The agent speaking first, persona and memory, Jira, XP, a manager portal, and ed
 - **No allowed-value list for standard attributes.**
   Found reviewing `common.py` / conditions.
   `employment_type: [full-time]` (instead of `full_time`) in a condition loads fine and silently matches nobody. Custom fields can declare `allowed_values`; `role`, `location` and `employment_type` can't. Since component 3 this applies to policy `applies_to` too: `location: [Londn]` uploads fine and the policy reaches nobody.
+  Partly handled 2026-12-29: HR picks a new hire's location and employment type from `employee_options`, but conditions aren't checked against it yet.
   Option: optional `allowed_values` for standard attributes in `company.yaml`, checked by `validate_conditions`.
 
 - **Warn when a blueprint task uses a disabled connector.**

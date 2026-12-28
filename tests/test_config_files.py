@@ -52,11 +52,11 @@ def test_blueprint_conditions_are_checked_against_company_fields(tmp_path):
 
 
 def test_check_config_catches_bad_connector_settings(tmp_path, capsys):
-    company = (CONFIG / "company.yaml").read_text().replace("      path: seed/", "      pth: seed/", 1)
+    company = (CONFIG / "company.yaml").read_text().replace("      seed_path: seed/", "      seed_pth: seed/", 1)
     (tmp_path / "company.yaml").write_text(company)
     (tmp_path / "blueprint.yaml").write_text((CONFIG / "blueprint.yaml").read_text())
     assert main([str(tmp_path)]) == 1
-    assert "pth" in capsys.readouterr().err
+    assert "seed_pth" in capsys.readouterr().err
 
 
 def test_yaml_yes_no_stay_words_and_true_false_stay_booleans(tmp_path):
@@ -106,12 +106,12 @@ def test_resolve_credentials():
 
 
 def test_commented_out_frappe_block_is_valid_when_switched_back():
-    # company.yaml keeps the Frappe settings commented out under the demo's YAML HR block;
+    # company.yaml keeps the Frappe settings commented out under the demo's MongoDB HR block;
     # switching back must be "delete one block, uncomment the other", not a debugging session.
     import yaml
 
     text = (CONFIG / "company.yaml").read_text()
-    start = text.index("  hr:\n    enabled: true\n    adapter: yaml")
+    start = text.index("  hr:\n    enabled: true\n    adapter: mongodb")
     end = text.index("  # hr:\n")
     frappe_end = text.index("  ticketing:\n")
     frappe = "".join(
@@ -121,3 +121,13 @@ def test_commented_out_frappe_block_is_valid_when_switched_back():
     company = CompanyConfig.model_validate(yaml.safe_load(switched))
     assert company.connectors.hr.adapter == "frappe"
     assert validate_connectors(company) == []
+
+
+def test_the_new_hire_form_offers_every_value_the_demo_blueprint_uses():
+    # A condition on a value HR can't pick would never apply to anyone they add.
+    company = load_yaml_model(CONFIG / "company.yaml", CompanyConfig)
+    for task in load_yaml_model(CONFIG / "blueprint.yaml", Blueprint).tasks:
+        for attribute, values in task.conditions.model_dump().items():
+            if hasattr(company.employee_options, attribute):
+                offered = {v.casefold() for v in getattr(company.employee_options, attribute)}  # as conditions match
+                assert {v.casefold() for v in values} <= offered

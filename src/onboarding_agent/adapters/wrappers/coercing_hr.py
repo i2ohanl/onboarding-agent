@@ -20,7 +20,7 @@ from typing import Any
 from onboarding_agent.adapters.base import ActionResult
 from onboarding_agent.adapters.interfaces.hr import HRProvider, LeaveBalance
 from onboarding_agent.models.core.attributes import CustomFieldDef
-from onboarding_agent.models.core.employee import Employee, coerce_custom_fields, validate_custom_fields
+from onboarding_agent.models.core.employee import Employee, NewEmployee, coerce_custom_fields, validate_custom_fields
 from onboarding_agent.utils.speech import field_label, spoken_list
 
 
@@ -61,6 +61,9 @@ class CoercingHRProvider(HRProvider):
 
     async def get_leave_balances(self, employee_id: str, as_of: date) -> list[LeaveBalance]:
         return await self.inner.get_leave_balances(employee_id, as_of)
+
+    async def add_employee(self, new: NewEmployee) -> ActionResult:
+        return await self.inner.add_employee(new)  # a new hire has no custom fields yet
 
     @property
     def writable_fields(self) -> tuple[str, ...]:

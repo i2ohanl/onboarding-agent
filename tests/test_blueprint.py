@@ -106,6 +106,7 @@ def test_action_catalog_matches_the_interfaces():
             name for name, fn in inspect.getmembers(interface, inspect.isfunction)
             if typing.get_type_hints(fn).get("return") is ActionResult
         }
+        writes -= {"add_employee"}  # HR's own action, never something a task may ask the agent to do
         assert set(CONNECTOR_ACTIONS[connector]) == writes, connector
 
 

@@ -131,9 +131,11 @@ def test_settings_reject_typos():
 
 # ---- demo setup -----------------------------------------------------------------
 
-async def test_demo_config_builds_the_yaml_adapter_with_custom_field_checks(monkeypatch):
+async def test_config_can_switch_to_the_yaml_adapter_with_custom_field_checks(monkeypatch):
     monkeypatch.chdir(ROOT)  # the path in company.yaml is relative to where the app runs
     company = load_yaml_model(ROOT / "config/company.yaml", CompanyConfig)
+    company.connectors.hr.adapter = "yaml"
+    company.connectors.hr.settings = {"path": "seed/employees.yaml", "writable_fields": ["tshirt_size"]}
     adapters = build_adapters(company, {"ANTHROPIC_API_KEY": "test"})
     try:
         assert isinstance(adapters.hr, CoercingHRProvider) and isinstance(adapters.hr.inner, YamlHRProvider)

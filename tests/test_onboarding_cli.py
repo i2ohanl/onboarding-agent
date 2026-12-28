@@ -7,7 +7,7 @@ from onboarding_helpers import FakeHR
 
 from onboarding_agent.accounts.invites import InviteService
 from onboarding_agent.adapters.providers.file_ticketing import FileTicketingProvider
-from onboarding_agent.adapters.providers.yaml_hr import YamlHRProvider
+from onboarding_agent.adapters.providers.mongo_hr import MongoHRProvider
 from onboarding_agent.adapters.registry import build_hr, build_ticketing
 from onboarding_agent.adapters.wrappers.coercing_hr import CoercingHRProvider
 from onboarding_agent.config_loader import ConfigError, load_yaml_model
@@ -36,11 +36,12 @@ def run(capsys):
 
 # ---- registry: just the adapters the CLI needs ----------------------------------
 
-def test_build_hr_and_ticketing_need_no_llm_key(monkeypatch):
+async def test_build_hr_and_ticketing_need_no_llm_key(monkeypatch):
     monkeypatch.chdir(ROOT)
     company = load_yaml_model(ROOT / "config" / "company.yaml", CompanyConfig)
     hr = build_hr(company, env={})  # no ANTHROPIC_API_KEY
-    assert isinstance(hr, CoercingHRProvider) and isinstance(hr.inner, YamlHRProvider)
+    assert isinstance(hr, CoercingHRProvider) and isinstance(hr.inner, MongoHRProvider)
+    await hr.aclose()
     assert isinstance(build_ticketing(company, env={}), FileTicketingProvider)  # the demo desk
 
 

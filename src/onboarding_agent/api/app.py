@@ -20,7 +20,7 @@ from onboarding_agent.accounts.invites import InviteError, InviteService
 from onboarding_agent.accounts.store import AccountExistsError, MongoAccountStore
 from onboarding_agent.adapters.registry import build_hr
 from onboarding_agent.agent.wiring import open_agent
-from onboarding_agent.api import auth, chat, plans
+from onboarding_agent.api import auth, chat, employees, plans
 from onboarding_agent.api.auth import CurrentAccount, Employee, HRUser
 from onboarding_agent.config_loader import load_config
 from onboarding_agent.models.accounts.account import Role
@@ -38,6 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.accounts = MongoAccountStore(db)
         await app.state.accounts.ensure_ready()
         app.state.invites = InviteService(app.state.accounts, hr)
+        app.state.hr = hr
+        app.state.employee_options = company.employee_options
         async with open_agent("config") as runtime:
             app.state.chat = chat.Chat(runtime.agent, runtime.conversations)
             app.state.onboarding = runtime.onboarding
@@ -57,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(chat.router)
     app.include_router(plans.router)
+    app.include_router(employees.router)
 
     @app.get("/")
     async def home(account: CurrentAccount) -> Response:
